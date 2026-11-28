@@ -176,7 +176,6 @@ export default function AppDrawer({ visible, onClose }: Props) {
   const drawerWidth = Math.min(Math.round(windowWidth * 0.78), 360);
 
   const translateX = useSharedValue(drawerWidth);
-  const opacity = useSharedValue(0);
   const [isRendered, setIsRendered] = useState(visible);
   const { fetchAll, status } = usePlacesStore();
   const { isPro, session } = useAuth();
@@ -230,7 +229,6 @@ export default function AppDrawer({ visible, onClose }: Props) {
           overshootClamping: true,
         }),
       );
-      opacity.set(withTiming(1, { duration: 200 }));
     } else {
       translateX.set(
         withTiming(drawerWidth, { duration: 220 }, (finished) => {
@@ -239,9 +237,8 @@ export default function AppDrawer({ visible, onClose }: Props) {
           }
         }),
       );
-      opacity.set(withTiming(0, { duration: 200 }));
     }
-  }, [visible, drawerWidth, translateX, opacity]);
+  }, [visible, drawerWidth, translateX]);
 
   // Obsługa sprzętowego przycisku/gestu „Wstecz” na Androidzie przy otwartej szufladzie
   useEffect(() => {
@@ -264,7 +261,6 @@ export default function AppDrawer({ visible, onClose }: Props) {
       "worklet";
       const dragX = Math.max(0, e.translationX);
       translateX.set(dragX);
-      opacity.set(interpolate(dragX, [0, drawerWidth], [1, 0], Extrapolation.CLAMP));
     },
     onDeactivate: (e) => {
       "worklet";
@@ -280,17 +276,16 @@ export default function AppDrawer({ visible, onClose }: Props) {
             overshootClamping: true,
           }),
         );
-        opacity.set(withTiming(1, { duration: 150 }));
       }
     },
   });
 
   const backdropAnimatedStyle = useAnimatedStyle(() => ({
-    opacity: opacity.value,
+    opacity: interpolate(translateX.get(), [0, drawerWidth], [1, 0], Extrapolation.CLAMP),
   }));
 
   const panelAnimatedStyle = useAnimatedStyle(() => ({
-    transform: [{ translateX: translateX.value }],
+    transform: [{ translateX: translateX.get() }],
   }));
 
   if (!visible && !isRendered) return null;

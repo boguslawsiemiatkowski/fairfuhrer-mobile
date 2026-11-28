@@ -92,12 +92,12 @@ export function KategorieBar({
   );
 
   const backdropAnimatedStyle = useAnimatedStyle(() => ({
-    opacity: interpolate(slideAnim.value, [0, 1], [0, 0.4]),
+    opacity: interpolate(slideAnim.get(), [0, 1], [0, 0.4]),
   }));
 
   const menuAnimatedStyle = useAnimatedStyle(() => ({
-    opacity: slideAnim.value,
-    transform: [{ translateY: interpolate(slideAnim.value, [0, 1], [24, 0]) }],
+    opacity: slideAnim.get(),
+    transform: [{ translateY: interpolate(slideAnim.get(), [0, 1], [24, 0]) }],
   }));
 
   return (

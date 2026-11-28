@@ -80,7 +80,7 @@ function PressButton({
   const scale = useSharedValue(1);
 
   const animStyle = useAnimatedStyle(() => ({
-    transform: [{ scale: scale.value }],
+    transform: [{ scale: scale.get() }],
   }));
 
   const onPressIn = useCallback(() => {

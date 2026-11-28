@@ -311,7 +311,7 @@ function GalleryViewer({ images, initialIndex, onClose }: GalleryViewerProps) {
   });
 
   const imageAnimatedStyle = useAnimatedStyle(() => ({
-    transform: [{ translateX: translateX.value }],
+    transform: [{ translateX: translateX.get() }],
   }));
 
   return (

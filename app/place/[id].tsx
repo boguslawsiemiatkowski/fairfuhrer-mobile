@@ -280,6 +280,7 @@ function GalleryViewer({ images, initialIndex, onClose }: GalleryViewerProps) {
   const displayedImageHeight = currentRatio
     ? Math.min(screenHeight * 0.76, screenWidth / currentRatio)
     : screenHeight * 0.62;
+  const lastIndex = images.length - 1;
 
   const panGesture = usePanGesture({
     activeOffsetX: [-12, 12],
@@ -288,12 +289,12 @@ function GalleryViewer({ images, initialIndex, onClose }: GalleryViewerProps) {
       "worklet";
       // Lekki opór na pierwszym i ostatnim zdjęciu (rubber-band effect)
       const isAtFirst = currentIndex === 0 && e.translationX > 0;
-      const isAtLast = currentIndex === images.length - 1 && e.translationX < 0;
+      const isAtLast = currentIndex === lastIndex && e.translationX < 0;
       translateX.set(isAtFirst || isAtLast ? e.translationX * 0.28 : e.translationX);
     },
     onDeactivate: (e) => {
       "worklet";
-      if ((e.translationX < -50 || e.velocityX < -500) && currentIndex < images.length - 1) {
+      if ((e.translationX < -50 || e.velocityX < -500) && currentIndex < lastIndex) {
         scheduleOnRN(goTo, currentIndex + 1);
       } else if ((e.translationX > 50 || e.velocityX > 500) && currentIndex > 0) {
         scheduleOnRN(goTo, currentIndex - 1);

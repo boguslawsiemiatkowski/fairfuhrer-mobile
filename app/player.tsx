@@ -521,6 +521,7 @@ const s = StyleSheet.create({
     color: "#fff",
     fontSize: 13,
     fontFamily: "FiraSansCondensed_600SemiBold",
+    fontVariant: ["tabular-nums"],
   },
 
   controls: {

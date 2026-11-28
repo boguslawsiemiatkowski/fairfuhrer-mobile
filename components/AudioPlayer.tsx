@@ -399,6 +399,7 @@ const styles = StyleSheet.create({
     fontSize: 13,
     color: "rgba(255, 255, 255, 0.92)",
     fontFamily: "FiraSansCondensed_600SemiBold",
+    fontVariant: ["tabular-nums"],
     width: 36,
     textAlign: "center",
   },

@@ -2,7 +2,7 @@ import { View, Text, TouchableOpacity, StyleSheet, Platform } from "react-native
 import { Image } from "expo-image";
 import { useRouter, usePathname } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import Animated, { useReducedMotion } from "react-native-reanimated";
+import Animated, { FadeInDown, FadeOutDown, useReducedMotion } from "react-native-reanimated";
 import Svg, { Polygon, Rect } from "react-native-svg";
 import {
   usePlaylistStore,
@@ -135,6 +135,9 @@ const TAB_ROUTES = new Set([
   "/(tabs)/profil",
 ]);
 
+const MINI_PLAYER_ENTER = FadeInDown.duration(220);
+const MINI_PLAYER_EXIT = FadeOutDown.duration(180);
+
 export default function MiniPlayer() {
   const router = useRouter();
   const pathname = usePathname();
@@ -159,82 +162,83 @@ export default function MiniPlayer() {
   const imageUrl = getMainImageUrl(currentPlace);
 
   return (
-    <TouchableOpacity
-      activeOpacity={0.9}
+    <Animated.View
+      entering={MINI_PLAYER_ENTER}
+      exiting={MINI_PLAYER_EXIT}
       style={[
-        styles.container,
+        styles.wrapper,
         {
           bottom: tabBarHeight,
           // Na Androidzie dodać cień żeby MiniPlayer nie zlał się z tab-barem
           ...(Platform.OS === "android" ? { elevation: 8 } : {}),
         },
       ]}
-      onPress={() => router.navigate("/player")}
     >
-      {imageUrl ? (
-        <Image
-          source={{ uri: imageUrl }}
-          style={styles.thumb}
-          contentFit="cover"
-          transition={120}
-          cachePolicy="memory-disk"
-        />
-      ) : (
-        <View style={[styles.thumb, styles.thumbPlaceholder]} />
-      )}
+      <TouchableOpacity
+        activeOpacity={0.9}
+        style={styles.container}
+        onPress={() => router.navigate("/player")}
+      >
+        {imageUrl ? (
+          <Image
+            source={{ uri: imageUrl }}
+            style={styles.thumb}
+            contentFit="cover"
+            transition={120}
+            cachePolicy="memory-disk"
+          />
+        ) : (
+          <View style={[styles.thumb, styles.thumbPlaceholder]} />
+        )}
 
-      <View style={styles.info}>
-        <View style={styles.titleRow}>
-          <EqualizerIndicator isPlaying={isPlaying} />
-          <Text style={styles.title} numberOfLines={1}>
-            {currentPlace.Name}
+        <View style={styles.info}>
+          <View style={styles.titleRow}>
+            <EqualizerIndicator isPlaying={isPlaying} />
+            <Text style={styles.title} numberOfLines={1}>
+              {currentPlace.Name}
+            </Text>
+          </View>
+          <Text style={styles.subtitle} numberOfLines={1}>
+            {currentIndex + 1} / {queueLength}
+            {currentPlace.Stadt ? ` · ${currentPlace.Stadt}` : ""}
           </Text>
         </View>
-        <Text style={styles.subtitle} numberOfLines={1}>
-          {currentIndex + 1} / {queueLength}
-          {currentPlace.Stadt ? ` · ${currentPlace.Stadt}` : ""}
-        </Text>
-      </View>
 
-      <TouchableOpacity
-        onPress={(e) => {
-          e.stopPropagation();
-          togglePlay();
-        }}
-        style={styles.controlBtn}
-        hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
-      >
-        {isPlaying ? <PauseIcon /> : <PlayIcon />}
-      </TouchableOpacity>
+        <TouchableOpacity
+          onPress={(e) => {
+            e.stopPropagation();
+            togglePlay();
+          }}
+          style={styles.controlBtn}
+          hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
+        >
+          {isPlaying ? <PauseIcon /> : <PlayIcon />}
+        </TouchableOpacity>
 
-      <TouchableOpacity
-        onPress={(e) => {
-          e.stopPropagation();
-          next();
-        }}
-        style={styles.controlBtn}
-        hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
-      >
-        <NextIcon />
+        <TouchableOpacity
+          onPress={(e) => {
+            e.stopPropagation();
+            next();
+          }}
+          style={styles.controlBtn}
+          hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
+        >
+          <NextIcon />
+        </TouchableOpacity>
       </TouchableOpacity>
-    </TouchableOpacity>
+    </Animated.View>
   );
 }
 
 const styles = StyleSheet.create({
-  container: {
+  wrapper: {
     // Position absolute — nad tab-barem, a dzięki sceneStyle.paddingBottom w (tabs)/_layout.tsx
     // nie zasłania KategorieBar ani treści zakładek.
     position: "absolute",
     left: 0,
     right: 0,
     height: MINI_PLAYER_HEIGHT,
-    flexDirection: "row",
-    alignItems: "center",
     backgroundColor: "#18222F",
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-    gap: 12,
     borderTopWidth: 1,
     borderTopColor: "rgba(255,255,255,0.06)",
     // iOS cień
@@ -242,6 +246,14 @@ const styles = StyleSheet.create({
     shadowOffset: { width: 0, height: -2 },
     shadowOpacity: 0.15,
     shadowRadius: 4,
+  },
+  container: {
+    flex: 1,
+    flexDirection: "row",
+    alignItems: "center",
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    gap: 12,
   },
   thumb: {
     width: 44,

@@ -8,7 +8,7 @@ import {
   StyleSheet,
 } from "react-native";
 import Svg, { Path, Circle, Line, Polyline } from "react-native-svg";
-import Animated from "react-native-reanimated";
+import Animated, { FadeInDown, FadeOutUp } from "react-native-reanimated";
 import * as Haptics from "expo-haptics";
 import { CategoryIcon, categoryColorFor } from "@/components/CategoryIcon";
 import { usePlacesStore } from "@/stores/placesStore";
@@ -23,6 +23,8 @@ import {
 import type { DirectusOrte, DirectusKategorie } from "@/types";
 
 const MAPBOX_TOKEN = process.env.EXPO_PUBLIC_MAPBOX_TOKEN ?? "";
+const SECTION_ENTER = FadeInDown.duration(200);
+const SECTION_EXIT = FadeOutUp.duration(150);
 
 // ─── Ikony SVG (spójne z RoutePlannerSection na Webie) ────────────────────────
 
@@ -541,7 +543,7 @@ export function RoutePlannerCard({
 
         {/* Wyszukiwarka innego pinu lub miasta jako punktu startowego */}
         {showOriginSearch && (
-          <View style={s.originSearchBox}>
+          <Animated.View entering={SECTION_ENTER} exiting={SECTION_EXIT} style={s.originSearchBox}>
             <Animated.View
               style={[
                 s.originInputWrap,
@@ -626,7 +628,7 @@ export function RoutePlannerCard({
                 )}
               </View>
             )}
-          </View>
+          </Animated.View>
         )}
 
         {/* Krok 2: Verkehrsmittel */}
@@ -707,7 +709,7 @@ export function RoutePlannerCard({
 
         {/* Wynik obliczonej trasy */}
         {activeStatus === "ready" && activeResult && (
-          <View style={s.resultBox}>
+          <Animated.View entering={SECTION_ENTER} exiting={SECTION_EXIT} style={s.resultBox}>
             <View style={s.resultHeaderRow}>
               <View style={s.metricsWrap}>
                 <Text style={s.durationText}>{formatDuration(activeResult.durationSeconds)}</Text>
@@ -738,7 +740,11 @@ export function RoutePlannerCard({
                 </TouchableOpacity>
 
                 {showSteps && (
-                  <View style={s.stepsList}>
+                  <Animated.View
+                    entering={SECTION_ENTER}
+                    exiting={SECTION_EXIT}
+                    style={s.stepsList}
+                  >
                     {activeResult.steps.map((step, idx) => (
                       <View key={idx} style={s.stepRow}>
                         <View style={s.stepIdxBadge}>
@@ -750,11 +756,11 @@ export function RoutePlannerCard({
                         )}
                       </View>
                     ))}
-                  </View>
+                  </Animated.View>
                 )}
               </>
             )}
-          </View>
+          </Animated.View>
         )}
       </View>
     </View>

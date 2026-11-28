@@ -8,12 +8,18 @@ import {
   StyleSheet,
 } from "react-native";
 import * as Haptics from "expo-haptics";
+import Animated, { FadeIn, FadeInUp, FadeOut, FadeOutUp } from "react-native-reanimated";
 import {
   useRouteStore,
   formatDistance,
   formatDuration,
   type RouteProfile,
 } from "@/stores/routeStore";
+
+const OVERLAY_ENTER = FadeInUp.duration(220);
+const OVERLAY_EXIT = FadeOutUp.duration(180);
+const STEPS_ENTER = FadeIn.duration(180);
+const STEPS_EXIT = FadeOut.duration(140);
 
 export function MapRouteOverlay() {
   const destination = useRouteStore((s) => s.destination);
@@ -38,7 +44,7 @@ export function MapRouteOverlay() {
   // Tryb wybierania punktu startowego na mapie
   if (status === "picking-on-map") {
     return (
-      <View style={s.overlayWrap}>
+      <Animated.View entering={OVERLAY_ENTER} exiting={OVERLAY_EXIT} style={s.overlayWrap}>
         <View style={s.pickingBanner}>
           <View style={s.pickingHeaderRow}>
             <Text style={s.pickingBadge}>STARTPUNKT WÄHLEN</Text>
@@ -57,7 +63,7 @@ export function MapRouteOverlay() {
             Startpunkt nach „{destination.Name}“ zu setzen.
           </Text>
         </View>
-      </View>
+      </Animated.View>
     );
   }
 
@@ -67,7 +73,7 @@ export function MapRouteOverlay() {
   };
 
   return (
-    <View style={s.overlayWrap}>
+    <Animated.View entering={OVERLAY_ENTER} exiting={OVERLAY_EXIT} style={s.overlayWrap}>
       <View style={s.card}>
         {/* Wiersz 1: Tytuł + Beenden */}
         <View style={s.topRow}>
@@ -169,22 +175,24 @@ export function MapRouteOverlay() {
 
         {/* Rozwijana lista kroków nawigacji */}
         {status === "ready" && routeResult && showSteps && (
-          <ScrollView style={s.stepsScroll} nestedScrollEnabled>
-            {routeResult.steps.map((step, idx) => (
-              <View key={idx} style={s.stepRow}>
-                <View style={s.stepBadge}>
-                  <Text style={s.stepBadgeText}>{idx + 1}</Text>
+          <Animated.View entering={STEPS_ENTER} exiting={STEPS_EXIT}>
+            <ScrollView style={s.stepsScroll} nestedScrollEnabled>
+              {routeResult.steps.map((step, idx) => (
+                <View key={idx} style={s.stepRow}>
+                  <View style={s.stepBadge}>
+                    <Text style={s.stepBadgeText}>{idx + 1}</Text>
+                  </View>
+                  <Text style={s.stepInstruction}>{step.instruction}</Text>
+                  {step.distanceMeters > 0 && (
+                    <Text style={s.stepDist}>{formatDistance(step.distanceMeters)}</Text>
+                  )}
                 </View>
-                <Text style={s.stepInstruction}>{step.instruction}</Text>
-                {step.distanceMeters > 0 && (
-                  <Text style={s.stepDist}>{formatDistance(step.distanceMeters)}</Text>
-                )}
-              </View>
-            ))}
-          </ScrollView>
+              ))}
+            </ScrollView>
+          </Animated.View>
         )}
       </View>
-    </View>
+    </Animated.View>
   );
 }
 

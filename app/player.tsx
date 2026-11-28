@@ -13,7 +13,7 @@ import { StatusBar } from "expo-status-bar";
 import { Image } from "expo-image";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useRouter } from "expo-router";
-import Animated from "react-native-reanimated";
+import Animated, { useReducedMotion } from "react-native-reanimated";
 import Svg, { Polygon, Rect } from "react-native-svg";
 import { useAudioPlayerStatus } from "expo-audio";
 
@@ -108,6 +108,7 @@ const formatTime = (t: number) =>
 
 export default function PlayerScreen() {
   const router = useRouter();
+  const reduceMotion = useReducedMotion();
   const isActive = usePlaylistStore(selectIsPlaylistActive);
   const currentPlace = usePlaylistStore(selectCurrentPlace);
   const queue = usePlaylistStore((s) => s.queue);
@@ -231,7 +232,7 @@ export default function PlayerScreen() {
                   animationIterationCount: "infinite",
                   animationDirection: "alternate",
                   animationTimingFunction: "ease-in-out",
-                  animationPlayState: isPlaying ? "running" : "paused",
+                  animationPlayState: isPlaying && !reduceMotion ? "running" : "paused",
                 },
               ]}
             >
@@ -304,7 +305,7 @@ export default function PlayerScreen() {
                     animationIterationCount: "infinite",
                     animationDirection: "alternate",
                     animationTimingFunction: "ease-in-out",
-                    animationPlayState: isPlaying ? "running" : "paused",
+                    animationPlayState: isPlaying && !reduceMotion ? "running" : "paused",
                   },
                 ]}
               >

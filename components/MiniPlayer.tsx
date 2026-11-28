@@ -2,7 +2,7 @@ import { View, Text, TouchableOpacity, StyleSheet, Platform } from "react-native
 import { Image } from "expo-image";
 import { useRouter, usePathname } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import Animated from "react-native-reanimated";
+import Animated, { useReducedMotion } from "react-native-reanimated";
 import Svg, { Polygon, Rect } from "react-native-svg";
 import {
   usePlaylistStore,
@@ -67,7 +67,8 @@ const EQ_BAR_3 = {
 } as const;
 
 function EqualizerIndicator({ isPlaying }: { isPlaying: boolean }) {
-  const playState = isPlaying ? "running" : "paused";
+  const reduceMotion = useReducedMotion();
+  const playState = isPlaying && !reduceMotion ? "running" : "paused";
   return (
     <View style={styles.eqWrap}>
       <Animated.View

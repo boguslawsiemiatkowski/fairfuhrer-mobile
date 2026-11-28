@@ -14,6 +14,7 @@ import { usePlaylistStore } from "@/stores/playlistStore";
 import Animated, {
   useSharedValue,
   useAnimatedStyle,
+  useReducedMotion,
   withTiming,
   withSpring,
   Easing,
@@ -194,6 +195,7 @@ export function AudioPlayer({ src }: AudioPlayerProps) {
 function AudioPlayerMounted({ src }: AudioPlayerProps) {
   const [trackWidth, setTrackWidth] = useState(0);
   const [playbackSpeed, setPlaybackSpeed] = useState<SpeedOption>(1);
+  const reduceMotion = useReducedMotion();
 
   const player = useAudioPlayer(src);
   const status = useAudioPlayerStatus(player);
@@ -269,7 +271,7 @@ function AudioPlayerMounted({ src }: AudioPlayerProps) {
                 animationIterationCount: "infinite",
                 animationDirection: "alternate",
                 animationTimingFunction: "ease-in-out",
-                animationPlayState: isPlaying ? "running" : "paused",
+                animationPlayState: isPlaying && !reduceMotion ? "running" : "paused",
               },
             ]}
           >

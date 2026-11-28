@@ -113,6 +113,17 @@ const formatTime = (t: number) =>
 const SPEED_OPTIONS = [1, 1.25, 1.5, 1.75, 2] as const;
 type SpeedOption = (typeof SPEED_OPTIONS)[number];
 
+const PLAY_PULSE_KEYFRAMES = {
+  from: {
+    borderColor: "rgba(255, 255, 255, 1)",
+    transform: [{ scale: 1 }],
+  },
+  to: {
+    borderColor: "rgba(255, 255, 255, 0.55)",
+    transform: [{ scale: 1.04 }],
+  },
+} as const;
+
 interface AudioPlayerProps {
   src: string;
 }
@@ -253,6 +264,12 @@ function AudioPlayerMounted({ src }: AudioPlayerProps) {
                 transitionProperty: "backgroundColor",
                 transitionDuration: 180,
                 transitionTimingFunction: "ease-out",
+                animationName: PLAY_PULSE_KEYFRAMES,
+                animationDuration: 1100,
+                animationIterationCount: "infinite",
+                animationDirection: "alternate",
+                animationTimingFunction: "ease-in-out",
+                animationPlayState: isPlaying ? "running" : "paused",
               },
             ]}
           >

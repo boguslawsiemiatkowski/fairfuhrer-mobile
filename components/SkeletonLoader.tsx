@@ -1,30 +1,31 @@
-import { useEffect } from "react";
 import { View, StyleSheet, type StyleProp, type ViewStyle } from "react-native";
-import Animated, {
-  useSharedValue,
-  useAnimatedStyle,
-  withRepeat,
-  withTiming,
-  Easing,
-} from "react-native-reanimated";
+import Animated from "react-native-reanimated";
+
+const SKELETON_PULSE = {
+  from: { opacity: 0.38 },
+  to: { opacity: 0.88 },
+} as const;
 
 /**
  * Pojedynczy pulsacyjny blok szkieletu (shimmer) w estetyce Studio (wzorowany na PlaceInfoPanel.module.css z Weba).
+ * Wykorzystuje deklaratywne CSS Animations z Reanimated 4 (bez narzutu hooków i workletów w wątku JS).
  */
 export function SkeletonBlock({ style }: { style?: StyleProp<ViewStyle> }) {
-  const opacity = useSharedValue(0.38);
-
-  useEffect(() => {
-    opacity.set(
-      withRepeat(withTiming(0.88, { duration: 750, easing: Easing.inOut(Easing.ease) }), -1, true),
-    );
-  }, [opacity]);
-
-  const animatedStyle = useAnimatedStyle(() => ({
-    opacity: opacity.value,
-  }));
-
-  return <Animated.View style={[s.block, style, animatedStyle]} />;
+  return (
+    <Animated.View
+      style={[
+        s.block,
+        style,
+        {
+          animationName: SKELETON_PULSE,
+          animationDuration: 750,
+          animationIterationCount: "infinite",
+          animationDirection: "alternate",
+          animationTimingFunction: "ease-in-out",
+        },
+      ]}
+    />
+  );
 }
 
 /**

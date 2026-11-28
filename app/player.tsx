@@ -13,6 +13,7 @@ import { StatusBar } from "expo-status-bar";
 import { Image } from "expo-image";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useRouter } from "expo-router";
+import Animated from "react-native-reanimated";
 import Svg, { Polygon, Rect } from "react-native-svg";
 import { useAudioPlayerStatus } from "expo-audio";
 
@@ -26,6 +27,26 @@ import { getMainImageUrl } from "@/lib/mediaUrls";
 
 const { width: SCREEN_W } = Dimensions.get("window");
 const COVER_SIZE = Math.min(SCREEN_W - 60, 320);
+
+const PLAY_BTN_PULSE = {
+  from: {
+    transform: [{ scale: 1 }],
+    borderColor: "rgba(255, 255, 255, 1)",
+  },
+  to: {
+    transform: [{ scale: 1.05 }],
+    borderColor: "rgba(255, 255, 255, 0.55)",
+  },
+} as const;
+
+const COVER_GLOW_PULSE = {
+  from: {
+    borderColor: "rgba(255, 255, 255, 0.25)",
+  },
+  to: {
+    borderColor: "rgba(252, 108, 20, 0.85)",
+  },
+} as const;
 
 // ─── Ikony ──────────────────────────────────────────────────────────────────
 
@@ -201,17 +222,31 @@ export default function PlayerScreen() {
         >
           {/* ── Cover ── */}
           <View style={s.coverWrap}>
-            {imageUrl ? (
-              <Image
-                source={{ uri: imageUrl }}
-                style={s.cover}
-                contentFit="cover"
-                transition={150}
-                cachePolicy="memory-disk"
-              />
-            ) : (
-              <View style={[s.cover, s.coverPlaceholder]} />
-            )}
+            <Animated.View
+              style={[
+                s.coverFrame,
+                {
+                  animationName: COVER_GLOW_PULSE,
+                  animationDuration: 1600,
+                  animationIterationCount: "infinite",
+                  animationDirection: "alternate",
+                  animationTimingFunction: "ease-in-out",
+                  animationPlayState: isPlaying ? "running" : "paused",
+                },
+              ]}
+            >
+              {imageUrl ? (
+                <Image
+                  source={{ uri: imageUrl }}
+                  style={s.cover}
+                  contentFit="cover"
+                  transition={150}
+                  cachePolicy="memory-disk"
+                />
+              ) : (
+                <View style={[s.cover, s.coverPlaceholder]} />
+              )}
+            </Animated.View>
           </View>
 
           {/* ── Meta ── */}
@@ -259,8 +294,22 @@ export default function PlayerScreen() {
               <PrevIcon />
             </TouchableOpacity>
 
-            <TouchableOpacity onPress={togglePlay} style={s.playBtn}>
-              {isPlaying ? <PauseIcon size={36} /> : <PlayIcon size={36} />}
+            <TouchableOpacity onPress={togglePlay} activeOpacity={0.85}>
+              <Animated.View
+                style={[
+                  s.playBtn,
+                  {
+                    animationName: PLAY_BTN_PULSE,
+                    animationDuration: 1100,
+                    animationIterationCount: "infinite",
+                    animationDirection: "alternate",
+                    animationTimingFunction: "ease-in-out",
+                    animationPlayState: isPlaying ? "running" : "paused",
+                  },
+                ]}
+              >
+                {isPlaying ? <PauseIcon size={36} /> : <PlayIcon size={36} />}
+              </Animated.View>
             </TouchableOpacity>
 
             <TouchableOpacity
@@ -393,12 +442,15 @@ const s = StyleSheet.create({
     marginTop: 18,
     marginBottom: 18,
   },
+  coverFrame: {
+    borderRadius: 14,
+    borderWidth: 2,
+    borderColor: "rgba(255,255,255,0.25)",
+    overflow: "hidden",
+  },
   cover: {
     width: COVER_SIZE,
     height: COVER_SIZE,
-    borderRadius: 12,
-    borderWidth: 2,
-    borderColor: "rgba(255,255,255,0.25)",
     backgroundColor: "#333",
   },
   coverPlaceholder: { backgroundColor: "#333" },

@@ -2,6 +2,7 @@ import { View, Text, TouchableOpacity, StyleSheet, Platform } from "react-native
 import { Image } from "expo-image";
 import { useRouter, usePathname } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import Animated from "react-native-reanimated";
 import Svg, { Polygon, Rect } from "react-native-svg";
 import {
   usePlaylistStore,
@@ -47,6 +48,68 @@ function NextIcon() {
       <Polygon points="7,6 15,12 7,18" fill="#fff" />
       <Rect x="15.5" y="6" width="2" height="12" fill="#fff" />
     </Svg>
+  );
+}
+
+const EQ_BAR_1 = {
+  from: { transform: [{ scaleY: 0.35 }] },
+  to: { transform: [{ scaleY: 1 }] },
+} as const;
+
+const EQ_BAR_2 = {
+  from: { transform: [{ scaleY: 1 }] },
+  to: { transform: [{ scaleY: 0.3 }] },
+} as const;
+
+const EQ_BAR_3 = {
+  from: { transform: [{ scaleY: 0.5 }] },
+  to: { transform: [{ scaleY: 0.95 }] },
+} as const;
+
+function EqualizerIndicator({ isPlaying }: { isPlaying: boolean }) {
+  const playState = isPlaying ? "running" : "paused";
+  return (
+    <View style={styles.eqWrap}>
+      <Animated.View
+        style={[
+          styles.eqBar,
+          {
+            animationName: EQ_BAR_1,
+            animationDuration: 420,
+            animationIterationCount: "infinite",
+            animationDirection: "alternate",
+            animationTimingFunction: "ease-in-out",
+            animationPlayState: playState,
+          },
+        ]}
+      />
+      <Animated.View
+        style={[
+          styles.eqBar,
+          {
+            animationName: EQ_BAR_2,
+            animationDuration: 560,
+            animationIterationCount: "infinite",
+            animationDirection: "alternate",
+            animationTimingFunction: "ease-in-out",
+            animationPlayState: playState,
+          },
+        ]}
+      />
+      <Animated.View
+        style={[
+          styles.eqBar,
+          {
+            animationName: EQ_BAR_3,
+            animationDuration: 480,
+            animationIterationCount: "infinite",
+            animationDirection: "alternate",
+            animationTimingFunction: "ease-in-out",
+            animationPlayState: playState,
+          },
+        ]}
+      />
+    </View>
   );
 }
 
@@ -120,9 +183,12 @@ export default function MiniPlayer() {
       )}
 
       <View style={styles.info}>
-        <Text style={styles.title} numberOfLines={1}>
-          {currentPlace.Name}
-        </Text>
+        <View style={styles.titleRow}>
+          <EqualizerIndicator isPlaying={isPlaying} />
+          <Text style={styles.title} numberOfLines={1}>
+            {currentPlace.Name}
+          </Text>
+        </View>
         <Text style={styles.subtitle} numberOfLines={1}>
           {currentIndex + 1} / {queueLength}
           {currentPlace.Stadt ? ` · ${currentPlace.Stadt}` : ""}
@@ -189,7 +255,25 @@ const styles = StyleSheet.create({
     flex: 1,
     minWidth: 0,
   },
+  titleRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+  },
+  eqWrap: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 2,
+    height: 12,
+  },
+  eqBar: {
+    width: 2.5,
+    height: 12,
+    borderRadius: 1.5,
+    backgroundColor: "#fc6c14",
+  },
   title: {
+    flex: 1,
     color: "#fff",
     fontSize: 14,
     fontWeight: "600",

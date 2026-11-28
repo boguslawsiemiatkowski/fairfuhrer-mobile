@@ -7,8 +7,17 @@ import {
   ActivityIndicator,
   StyleSheet,
 } from "react-native";
+import Animated from "react-native-reanimated";
 import { useAuth } from "@/context/AuthContext";
 import { getAccountContactFormContent, type AccountContactFormContent } from "@/lib/directus";
+
+const AnimatedTextInput = Animated.createAnimatedComponent(TextInput);
+const INPUT_FOCUS_TRANSITION = {
+  borderColor: { default: "#18222f", ":focus": "#fc6c14" },
+  transitionProperty: "borderColor",
+  transitionDuration: 180,
+  transitionTimingFunction: "ease-out",
+} as const;
 
 const WEB_URL = process.env.EXPO_PUBLIC_SITE_URL ?? "";
 
@@ -123,8 +132,8 @@ export default function KontaktForm() {
 
       <View style={s.field}>
         <Text style={s.label}>{t.label_betreff}</Text>
-        <TextInput
-          style={s.input}
+        <AnimatedTextInput
+          style={[s.input, INPUT_FOCUS_TRANSITION]}
           value={subject}
           onChangeText={setSubject}
           editable={status !== "submitting"}
@@ -136,8 +145,8 @@ export default function KontaktForm() {
 
       <View style={s.field}>
         <Text style={s.label}>{t.label_nachricht}</Text>
-        <TextInput
-          style={s.textarea}
+        <AnimatedTextInput
+          style={[s.textarea, INPUT_FOCUS_TRANSITION]}
           value={message}
           onChangeText={setMessage}
           editable={status !== "submitting"}

@@ -6,8 +6,17 @@ import {
   ActivityIndicator,
   StyleSheet,
 } from "react-native";
+import Animated from "react-native-reanimated";
 import { useProfileSettings } from "@/hooks/useProfileSettings";
 import PasswordInput from "@/components/PasswordInput";
+
+const AnimatedTextInput = Animated.createAnimatedComponent(TextInput);
+const INPUT_FOCUS_TRANSITION = {
+  borderColor: { default: "#18222f", ":focus": "#fc6c14" },
+  transitionProperty: "borderColor",
+  transitionDuration: 180,
+  transitionTimingFunction: "ease-out",
+} as const;
 
 export default function EinstellungenSection({
   user,
@@ -40,8 +49,8 @@ export default function EinstellungenSection({
         )}
         <View style={s.fieldGroup}>
           <Text style={s.fieldLabel}>Neue E-Mail-Adresse</Text>
-          <TextInput
-            style={s.input}
+          <AnimatedTextInput
+            style={[s.input, INPUT_FOCUS_TRANSITION]}
             value={emailForm.newEmail}
             onChangeText={emailForm.setNewEmail}
             autoCapitalize="none"

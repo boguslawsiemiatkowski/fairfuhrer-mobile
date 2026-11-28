@@ -11,11 +11,19 @@ import {
 } from "react-native";
 import * as ImagePicker from "expo-image-picker";
 import * as DocumentPicker from "expo-document-picker";
+import Animated from "react-native-reanimated";
 import { User } from "@supabase/supabase-js";
 import { apiFetch } from "@/lib/apiAuth";
 import { getRedaktionPageContent, type RedaktionPageContent } from "@/lib/directus";
 
 const MAPBOX_TOKEN = process.env.EXPO_PUBLIC_MAPBOX_TOKEN ?? "";
+const AnimatedTextInput = Animated.createAnimatedComponent(TextInput);
+const INPUT_FOCUS_TRANSITION = {
+  borderColor: { default: "#18222f", ":focus": "#fc6c14" },
+  transitionProperty: "borderColor",
+  transitionDuration: 180,
+  transitionTimingFunction: "ease-out",
+} as const;
 
 // ─── Types ──────────────────────────────────────────────────────────────────
 
@@ -353,14 +361,18 @@ export default function RedaktionSection({ user: _user }: Props) {
       {/* Name */}
       <View style={s.fieldGroup}>
         <Text style={s.fieldLabel}>{t.label_name}</Text>
-        <TextInput style={s.input} value={name} onChangeText={setName} />
+        <AnimatedTextInput
+          style={[s.input, INPUT_FOCUS_TRANSITION]}
+          value={name}
+          onChangeText={setName}
+        />
       </View>
 
       {/* Adresse — Mapbox autocomplete */}
       <View style={s.fieldGroup}>
         <Text style={s.fieldLabel}>{t.label_adresse}</Text>
-        <TextInput
-          style={s.input}
+        <AnimatedTextInput
+          style={[s.input, INPUT_FOCUS_TRANSITION]}
           value={geoQuery}
           onChangeText={handleGeoQueryChange}
           autoCapitalize="none"
@@ -387,19 +399,27 @@ export default function RedaktionSection({ user: _user }: Props) {
       <View style={s.fieldRow}>
         <View style={[s.fieldGroup, s.fieldHalf]}>
           <Text style={s.fieldLabel}>{t.label_stadt}</Text>
-          <TextInput style={s.input} value={stadt} onChangeText={setStadt} />
+          <AnimatedTextInput
+            style={[s.input, INPUT_FOCUS_TRANSITION]}
+            value={stadt}
+            onChangeText={setStadt}
+          />
         </View>
         <View style={[s.fieldGroup, s.fieldHalf]}>
           <Text style={s.fieldLabel}>{t.label_land}</Text>
-          <TextInput style={s.input} value={land} onChangeText={setLand} />
+          <AnimatedTextInput
+            style={[s.input, INPUT_FOCUS_TRANSITION]}
+            value={land}
+            onChangeText={setLand}
+          />
         </View>
       </View>
 
       {/* Vollbeschreibung */}
       <View style={s.fieldGroup}>
         <Text style={s.fieldLabel}>{t.label_beschreibung}</Text>
-        <TextInput
-          style={[s.input, s.textarea]}
+        <AnimatedTextInput
+          style={[s.input, s.textarea, INPUT_FOCUS_TRANSITION]}
           value={vollbeschreibung}
           onChangeText={setVollbeschreibung}
           multiline

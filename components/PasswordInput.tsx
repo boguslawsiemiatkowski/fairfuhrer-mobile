@@ -1,6 +1,5 @@
 import { useState } from "react";
 import {
-  View,
   TextInput,
   TouchableOpacity,
   StyleSheet,
@@ -8,7 +7,10 @@ import {
   type StyleProp,
   type ViewStyle,
 } from "react-native";
+import Animated from "react-native-reanimated";
 import Svg, { Path, Circle, Line } from "react-native-svg";
+
+const AnimatedTextInput = Animated.createAnimatedComponent(TextInput);
 
 // Wrapper um TextInput mit Sichtbarkeits-Toggle. Ersetzt alle bisherigen
 // `<TextInput secureTextEntry ... />` in AuthScreen, EinstellungenSection
@@ -29,8 +31,21 @@ export default function PasswordInput({ containerStyle, style, ...textInputProps
   const [visible, setVisible] = useState(false);
 
   return (
-    <View style={[styles.container, containerStyle]}>
-      <TextInput {...textInputProps} style={[styles.input, style]} secureTextEntry={!visible} />
+    <Animated.View style={[styles.container, containerStyle]}>
+      <AnimatedTextInput
+        {...textInputProps}
+        style={[
+          styles.input,
+          style,
+          {
+            borderColor: { default: "#18222f", ":focus": "#fc6c14" },
+            transitionProperty: "borderColor",
+            transitionDuration: 180,
+            transitionTimingFunction: "ease-out",
+          },
+        ]}
+        secureTextEntry={!visible}
+      />
       <TouchableOpacity
         onPress={() => setVisible((v) => !v)}
         style={styles.iconBtn}
@@ -40,7 +55,7 @@ export default function PasswordInput({ containerStyle, style, ...textInputProps
       >
         {visible ? <EyeOffIcon /> : <EyeIcon />}
       </TouchableOpacity>
-    </View>
+    </Animated.View>
   );
 }
 

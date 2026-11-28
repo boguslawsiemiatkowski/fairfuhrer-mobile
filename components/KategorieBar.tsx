@@ -180,43 +180,51 @@ export function KategorieBar({
         </Animated.View>
       </Modal>
 
-      <TouchableOpacity
-        style={[styles.kategorieBar, { backgroundColor: barColor }]}
-        onPress={openMenu}
-        activeOpacity={0.85}
-      >
-        {selectedCat ? (
-          <>
-            <View style={styles.kategorieBarIcon}>
-              <CategoryIcon
-                categoryId={selectedCat.id}
-                color="rgba(255,255,255,0.22)"
-                strokeColor="#fff"
-                size={28}
-              />
-            </View>
-            <Text style={[styles.kategorieBarText, { color: "#fff" }]}>{selectedCat.Name}</Text>
-            <TouchableOpacity
-              onPress={(e) => {
-                e.stopPropagation();
-                onSelect(null);
-              }}
-              style={styles.kategorieClearBtn}
-              hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-            >
-              <Text style={[styles.kategorieClearText, { color: "#fff" }]}>✕</Text>
-            </TouchableOpacity>
-          </>
-        ) : (
-          // Orange auf hellorangem Balken — Vorgabe für die Konsistenz mit
-          // der Website. Bewusst BRAND_ORANGE_TEXT statt BRAND_ORANGE: das
-          // helle Orange käme auf BAR_BG nur auf 2,65:1 und wäre bei
-          // Sonnenlicht kaum lesbar. Bei gewählter Kategorie färbt sich der
-          // Balken in die Kategoriefarbe, dort bleibt die Schrift weiß (oben).
-          <Text style={[styles.kategorieBarText, { color: BRAND_ORANGE_TEXT }]}>
-            Kategorie wählen ›
-          </Text>
-        )}
+      <TouchableOpacity onPress={openMenu} activeOpacity={0.85}>
+        <Animated.View
+          style={[
+            styles.kategorieBar,
+            {
+              backgroundColor: barColor,
+              transitionProperty: "backgroundColor",
+              transitionDuration: 220,
+              transitionTimingFunction: "ease-out",
+            },
+          ]}
+        >
+          {selectedCat ? (
+            <>
+              <View style={styles.kategorieBarIcon}>
+                <CategoryIcon
+                  categoryId={selectedCat.id}
+                  color="rgba(255,255,255,0.22)"
+                  strokeColor="#fff"
+                  size={28}
+                />
+              </View>
+              <Text style={[styles.kategorieBarText, { color: "#fff" }]}>{selectedCat.Name}</Text>
+              <TouchableOpacity
+                onPress={(e) => {
+                  e.stopPropagation();
+                  onSelect(null);
+                }}
+                style={styles.kategorieClearBtn}
+                hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+              >
+                <Text style={[styles.kategorieClearText, { color: "#fff" }]}>✕</Text>
+              </TouchableOpacity>
+            </>
+          ) : (
+            // Orange auf hellorangem Balken — Vorgabe für die Konsistenz mit
+            // der Website. Bewusst BRAND_ORANGE_TEXT statt BRAND_ORANGE: das
+            // helle Orange käme auf BAR_BG nur auf 2,65:1 und wäre bei
+            // Sonnenlicht kaum lesbar. Bei gewählter Kategorie färbt sich der
+            // Balken in die Kategoriefarbe, dort bleibt die Schrift weiß (oben).
+            <Text style={[styles.kategorieBarText, { color: BRAND_ORANGE_TEXT }]}>
+              Kategorie wählen ›
+            </Text>
+          )}
+        </Animated.View>
       </TouchableOpacity>
     </View>
   );

@@ -245,9 +245,19 @@ function AudioPlayerMounted({ src }: AudioPlayerProps) {
         </PressButton>
 
         <PressButton onPress={handleTogglePlay}>
-          <View style={[styles.playButton, isPlaying && styles.playButtonActive]}>
+          <Animated.View
+            style={[
+              styles.playButton,
+              isPlaying && styles.playButtonActive,
+              {
+                transitionProperty: "backgroundColor",
+                transitionDuration: 180,
+                transitionTimingFunction: "ease-out",
+              },
+            ]}
+          >
             {isPlaying ? <PauseIcon size={26} /> : <PlayIcon size={26} />}
-          </View>
+          </Animated.View>
         </PressButton>
 
         <PressButton onPress={handleSkipForward}>

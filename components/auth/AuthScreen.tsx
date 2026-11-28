@@ -16,6 +16,7 @@ import { restoreAndCheckPro } from "@/lib/revenuecat";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { LinearGradient } from "expo-linear-gradient";
 import { useRouter } from "expo-router";
+import Animated from "react-native-reanimated";
 import { supabase } from "@/lib/supabase";
 import { useAuth } from "@/context/AuthContext";
 import { AuthWeakPasswordError } from "@supabase/supabase-js";
@@ -27,6 +28,14 @@ import { openExternalUrl } from "@/lib/openExternalUrl";
 import PasswordInput from "@/components/PasswordInput";
 
 type AuthView = "welcome" | "login" | "register" | "forgot";
+
+const AnimatedTextInput = Animated.createAnimatedComponent(TextInput);
+const INPUT_FOCUS_TRANSITION = {
+  borderColor: { default: "#18222f", ":focus": "#fc6c14" },
+  transitionProperty: "borderColor",
+  transitionDuration: 180,
+  transitionTimingFunction: "ease-out",
+} as const;
 
 // Fallback-Texte, falls Directus nichts liefert.
 // Content-Fields: Miriam pflegt sie in Directus (Kollektion `auth_screen_content`).
@@ -439,8 +448,8 @@ export default function AuthScreen({ initialView = "welcome", onBack }: AuthScre
 
                 <View style={s.fieldGroup}>
                   <Text style={s.fieldLabel}>E-Mail</Text>
-                  <TextInput
-                    style={s.input}
+                  <AnimatedTextInput
+                    style={[s.input, INPUT_FOCUS_TRANSITION]}
                     placeholder="deine@email.de"
                     placeholderTextColor="rgba(24, 23, 22, 0.5)"
                     value={email}
@@ -509,8 +518,8 @@ export default function AuthScreen({ initialView = "welcome", onBack }: AuthScre
 
           <View style={s.fieldGroup}>
             <Text style={s.fieldLabel}>E-Mail</Text>
-            <TextInput
-              style={s.input}
+            <AnimatedTextInput
+              style={[s.input, INPUT_FOCUS_TRANSITION]}
               placeholder="deine@email.de"
               placeholderTextColor="rgba(24, 23, 22, 0.5)"
               value={email}

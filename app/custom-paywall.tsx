@@ -13,6 +13,7 @@ import { Image } from "expo-image";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { LinearGradient } from "expo-linear-gradient";
 import { useRouter } from "expo-router";
+import Animated from "react-native-reanimated";
 import Purchases, { PurchasesPackage } from "react-native-purchases";
 import { hasPro, isAlreadyOwnedError, restoreAndCheckPro } from "@/lib/revenuecat";
 import { useAuth } from "@/context/AuthContext";
@@ -312,29 +313,50 @@ export default function PaywallScreen() {
               return (
                 <TouchableOpacity
                   key={pkg.identifier}
-                  style={[s.packageCard, isSelected && s.packageCardSelected]}
                   onPress={() => setSelected(pkg)}
                   activeOpacity={0.85}
                 >
-                  <View style={[s.radioOuter, isSelected && s.radioOuterActive]}>
-                    {isSelected && <View style={s.radioInner} />}
-                  </View>
+                  <Animated.View
+                    style={[
+                      s.packageCard,
+                      isSelected && s.packageCardSelected,
+                      {
+                        transitionProperty: "backgroundColor",
+                        transitionDuration: 180,
+                        transitionTimingFunction: "ease-out",
+                      },
+                    ]}
+                  >
+                    <Animated.View
+                      style={[
+                        s.radioOuter,
+                        isSelected && s.radioOuterActive,
+                        {
+                          transitionProperty: ["backgroundColor", "borderColor"],
+                          transitionDuration: 180,
+                          transitionTimingFunction: "ease-out",
+                        },
+                      ]}
+                    >
+                      {isSelected && <View style={s.radioInner} />}
+                    </Animated.View>
 
-                  <View style={s.packageInfo}>
-                    <Text style={s.packageTitle}>{label}</Text>
-                    <Text style={s.packageDescription}>{sub}</Text>
-                  </View>
-
-                  <View style={s.packagePrice}>
-                    <Text style={s.packagePriceValue}>{price}</Text>
-                    {!!perMonth && <Text style={s.packagePerMonth}>{perMonth}</Text>}
-                  </View>
-
-                  {isPopular && (
-                    <View style={s.popularBadge}>
-                      <Text style={s.popularBadgeText}>{t.popular_badge}</Text>
+                    <View style={s.packageInfo}>
+                      <Text style={s.packageTitle}>{label}</Text>
+                      <Text style={s.packageDescription}>{sub}</Text>
                     </View>
-                  )}
+
+                    <View style={s.packagePrice}>
+                      <Text style={s.packagePriceValue}>{price}</Text>
+                      {!!perMonth && <Text style={s.packagePerMonth}>{perMonth}</Text>}
+                    </View>
+
+                    {isPopular && (
+                      <View style={s.popularBadge}>
+                        <Text style={s.popularBadgeText}>{t.popular_badge}</Text>
+                      </View>
+                    )}
+                  </Animated.View>
                 </TouchableOpacity>
               );
             })}

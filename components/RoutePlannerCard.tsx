@@ -8,6 +8,7 @@ import {
   StyleSheet,
 } from "react-native";
 import Svg, { Path, Circle, Line, Polyline } from "react-native-svg";
+import Animated from "react-native-reanimated";
 import * as Haptics from "expo-haptics";
 import { CategoryIcon, categoryColorFor } from "@/components/CategoryIcon";
 import { usePlacesStore } from "@/stores/placesStore";
@@ -541,7 +542,17 @@ export function RoutePlannerCard({
         {/* Wyszukiwarka innego pinu lub miasta jako punktu startowego */}
         {showOriginSearch && (
           <View style={s.originSearchBox}>
-            <View style={s.originInputWrap}>
+            <Animated.View
+              style={[
+                s.originInputWrap,
+                {
+                  borderColor: { default: "#18222f", ":focus-within": "#fc6c14" },
+                  transitionProperty: "borderColor",
+                  transitionDuration: 180,
+                  transitionTimingFunction: "ease-out",
+                },
+              ]}
+            >
               <TextInput
                 style={s.originInput}
                 placeholder="Stadt oder Adresse eingeben…"
@@ -567,7 +578,7 @@ export function RoutePlannerCard({
                   <Text style={s.originClearText}>✕</Text>
                 </TouchableOpacity>
               )}
-            </View>
+            </Animated.View>
 
             {originQuery.trim().length >= 2 && (
               <View style={s.suggestionsList}>

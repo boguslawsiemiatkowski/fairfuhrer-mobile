@@ -17,6 +17,7 @@ import Animated, {
   withSpring,
   withTiming,
   interpolate,
+  clamp,
   Extrapolation,
 } from "react-native-reanimated";
 import { GestureDetector, usePanGesture } from "react-native-gesture-handler";
@@ -259,8 +260,7 @@ export default function AppDrawer({ visible, onClose }: Props) {
     failOffsetY: [-20, 20],
     onUpdate: (e) => {
       "worklet";
-      const dragX = Math.max(0, e.translationX);
-      translateX.set(dragX);
+      translateX.set(clamp(e.translationX, 0, drawerWidth));
     },
     onDeactivate: (e) => {
       "worklet";

@@ -5,6 +5,7 @@ import Animated, {
   useAnimatedStyle,
   withTiming,
   interpolate,
+  Extrapolation,
   Easing,
 } from "react-native-reanimated";
 import { scheduleOnRN } from "react-native-worklets";
@@ -92,12 +93,12 @@ export function KategorieBar({
   );
 
   const backdropAnimatedStyle = useAnimatedStyle(() => ({
-    opacity: interpolate(slideAnim.get(), [0, 1], [0, 0.4]),
+    opacity: interpolate(slideAnim.get(), [0, 1], [0, 0.4], Extrapolation.CLAMP),
   }));
 
   const menuAnimatedStyle = useAnimatedStyle(() => ({
     opacity: slideAnim.get(),
-    transform: [{ translateY: interpolate(slideAnim.get(), [0, 1], [24, 0]) }],
+    transform: [{ translateY: interpolate(slideAnim.get(), [0, 1], [24, 0], Extrapolation.CLAMP) }],
   }));
 
   return (

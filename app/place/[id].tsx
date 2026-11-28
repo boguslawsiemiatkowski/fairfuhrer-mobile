@@ -300,9 +300,10 @@ function GalleryViewer({ images, initialIndex, onClose }: GalleryViewerProps) {
       } else {
         translateX.set(
           withSpring(0, {
-            damping: 22,
+            damping: 24,
             stiffness: 240,
             mass: 0.8,
+            velocity: e.velocityX,
           }),
         );
       }

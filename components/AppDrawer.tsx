@@ -224,9 +224,10 @@ export default function AppDrawer({ visible, onClose }: Props) {
       Keyboard.dismiss();
       translateX.set(
         withSpring(0, {
-          damping: 22,
-          stiffness: 220,
+          damping: 26,
+          stiffness: 240,
           mass: 0.9,
+          overshootClamping: true,
         }),
       );
       opacity.set(withTiming(1, { duration: 200 }));
@@ -272,9 +273,11 @@ export default function AppDrawer({ visible, onClose }: Props) {
       } else {
         translateX.set(
           withSpring(0, {
-            damping: 22,
-            stiffness: 220,
+            damping: 26,
+            stiffness: 240,
             mass: 0.9,
+            velocity: e.velocityX,
+            overshootClamping: true,
           }),
         );
         opacity.set(withTiming(1, { duration: 150 }));

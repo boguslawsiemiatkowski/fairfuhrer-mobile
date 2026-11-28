@@ -88,7 +88,7 @@ function PressButton({
   }, [scale]);
 
   const onPressOut = useCallback(() => {
-    scale.set(withSpring(1, { damping: 12, stiffness: 220, mass: 0.5 }));
+    scale.set(withSpring(1, { duration: 250, dampingRatio: 0.65 }));
   }, [scale]);
 
   return (

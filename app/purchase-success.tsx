@@ -29,14 +29,14 @@ export default function PurchaseSuccessScreen() {
         </View>
 
         <View style={s.section}>
-          <Text style={s.sectionTitle}>Sofort verfügbar</Text>
+          <Text style={s.sectionTitle}>Dein Beitrag wirkt sofort</Text>
           <View style={s.featureRow}>
             <Text style={s.check}>✓</Text>
-            <Text style={s.featureText}>Alle Sehenswürdigkeiten auf der Karte</Text>
+            <Text style={s.featureText}>FAIRFÜHRER+ Status ist auf diesem Gerät aktiviert</Text>
           </View>
           <View style={s.featureRow}>
             <Text style={s.check}>✓</Text>
-            <Text style={s.featureText}>Alle Audio-Guides ohne Einschränkungen</Text>
+            <Text style={s.featureText}>Du hältst den Fairführer frei und unabhängig</Text>
           </View>
         </View>
 

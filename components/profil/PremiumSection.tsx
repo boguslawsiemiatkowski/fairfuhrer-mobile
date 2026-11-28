@@ -1,9 +1,9 @@
 import { useEffect, useState } from "react";
 import { View, Text, TouchableOpacity, ActivityIndicator, Alert, StyleSheet } from "react-native";
-import Purchases from "react-native-purchases";
 import RevenueCatUI from "react-native-purchases-ui";
 import { useRouter } from "expo-router";
-import { type Profile } from "@/context/AuthContext";
+import { useAuth, type Profile } from "@/context/AuthContext";
+import { restoreAndCheckPro } from "@/lib/revenuecat";
 import KontaktForm from "@/components/profil/KontaktForm";
 import {
   getPremiumPageContent,
@@ -55,6 +55,7 @@ export default function PremiumSection({
   profile: Profile | null;
 }) {
   const router = useRouter();
+  const { premiumExpirationDate } = useAuth();
   const [restoring, setRestoring] = useState(false);
   const [content, setContent] = useState<PremiumPageContent | null>(null);
   const [features, setFeatures] = useState<PremiumComparisonFeature[]>([]);
@@ -80,9 +81,16 @@ export default function PremiumSection({
   const handleRestore = async () => {
     setRestoring(true);
     try {
-      await Purchases.restorePurchases();
+      const restored = await restoreAndCheckPro();
       await refreshPro();
-      Alert.alert("Erfolg", "Käufe wurden wiederhergestellt.");
+      if (restored) {
+        Alert.alert("Erfolg", "Deine Käufe wurden erfolgreich wiederhergestellt.");
+      } else {
+        Alert.alert(
+          "Keine Käufe gefunden",
+          "Es wurden keine aktiven Abonnements für dieses Konto gefunden.",
+        );
+      }
     } catch {
       Alert.alert("Fehler", "Wiederherstellung fehlgeschlagen.");
     } finally {
@@ -93,12 +101,14 @@ export default function PremiumSection({
   const handleCustomerCenter = async () => {
     try {
       await RevenueCatUI.presentCustomerCenter();
+      await refreshPro();
     } catch {
       Alert.alert("Fehler", "Kundencenter konnte nicht geöffnet werden.");
     }
   };
 
-  const premiumUntil = profile?.premium_until ? new Date(profile.premium_until) : null;
+  const rawDate = premiumExpirationDate ?? profile?.premium_until ?? null;
+  const premiumUntil = rawDate ? new Date(rawDate) : null;
 
   return (
     <View style={s.section}>
@@ -132,7 +142,7 @@ export default function PremiumSection({
           {"Mit "}
           <Text style={s.leadBold}>FAIRFÜHRER+</Text>
           {
-            " unterstützt du die Community und erhältst Zugang zu allen Pins und exklusiven Funktionen."
+            " hältst du den Fairführer frei und unabhängig — und schaltest Offline-Karten sowie eigene Ort-Vorschläge frei."
           }
         </Text>
       )}

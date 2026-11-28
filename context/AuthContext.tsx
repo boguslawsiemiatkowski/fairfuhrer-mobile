@@ -7,6 +7,7 @@ import {
   resetUser,
   getCustomerInfo,
   hasPro,
+  getProExpirationDate,
   setUserEmail,
   addCustomerInfoListener,
   syncPremiumToWeb,
@@ -31,6 +32,7 @@ interface AuthContextType {
   user: User | null;
   profile: Profile | null;
   isPro: boolean;
+  premiumExpirationDate: string | null;
   isLoading: boolean;
   signOut: () => Promise<void>;
   deleteAccount: () => Promise<void>;
@@ -43,6 +45,7 @@ const AuthContext = createContext<AuthContextType>({
   user: null,
   profile: null,
   isPro: false,
+  premiumExpirationDate: null,
   isLoading: true,
   signOut: async () => {},
   deleteAccount: async () => {},
@@ -91,15 +94,25 @@ async function fetchProfile(userId: string): Promise<Profile | null> {
   return data as Profile;
 }
 
+function isProfilePremiumActive(premiumUntil: string | null | undefined): boolean {
+  if (!premiumUntil) return false;
+  const expires = new Date(premiumUntil).getTime();
+  return Number.isFinite(expires) && expires > Date.now();
+}
+
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [session, setSession] = useState<Session | null>(null);
   const [profile, setProfile] = useState<Profile | null>(null);
-  const [isPro, setIsPro] = useState(false);
+  const [rcIsPro, setRcIsPro] = useState(false);
+  const [rcExpirationDate, setRcExpirationDate] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(true);
 
-  const checkPro = async () => {
+  const checkPro = async (): Promise<boolean> => {
     const info = await getCustomerInfo();
-    setIsPro(hasPro(info));
+    const active = hasPro(info);
+    setRcIsPro(active);
+    setRcExpirationDate(getProExpirationDate(info));
+    return active;
   };
 
   // Identify the user in RC and propagate the email as a subscriber attribute.
@@ -117,7 +130,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const listenerCleanupRef = useRef<(() => void) | null>(null);
   useEffect(() => {
     listenerCleanupRef.current = addCustomerInfoListener((info) => {
-      setIsPro(hasPro(info));
+      setRcIsPro(hasPro(info));
+      setRcExpirationDate(getProExpirationDate(info));
     });
     return () => {
       listenerCleanupRef.current?.();
@@ -148,7 +162,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     // Store an das Gerät gebunden werden (Apple-Richtlinie 5.1.1(v): der Kauf
     // darf keine Registrierung erfordern).
     void getCustomerInfo().then((info) => {
-      setIsPro(hasPro(info));
+      setRcIsPro(hasPro(info));
+      setRcExpirationDate(getProExpirationDate(info));
     });
 
     supabase.auth
@@ -178,6 +193,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     const {
       data: { subscription },
     } = supabase.auth.onAuthStateChange(async (event, session) => {
+      // INITIAL_SESSION ist bereits durch getSession() oben abgedeckt —
+      // ohne diesen Filter würden identifyUser, sync-my-premium und fetchProfile
+      // beim App-Start doppelt parallel ausgeführt.
+      if (event === "INITIAL_SESSION") return;
+
       setSession(session);
       if (session?.user) {
         // Wykryj zmianę konta i w razie potrzeby wyczyść dane offline
@@ -191,7 +211,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         await checkPro();
       } else if (event === "SIGNED_OUT") {
         setProfile(null);
-        setIsPro(false);
+        setRcIsPro(false);
+        setRcExpirationDate(null);
         await resetUser();
       }
     });
@@ -261,8 +282,23 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   };
 
   const refreshPro = async () => {
-    await checkPro();
+    const activeInRc = await checkPro();
+    // Wenn der eingeloggte Nutzer gerade gekauft oder wiederhergestellt hat,
+    // synchronisieren wir den Status sofort mit Supabase (profiles.premium_until)
+    // und laden das Profil im Hintergrund nach.
+    if (activeInRc && session?.user) {
+      const userId = session.user.id;
+      void syncPremiumToWeb().then(async () => {
+        const updatedProfile = await fetchProfile(userId);
+        if (updatedProfile) setProfile(updatedProfile);
+      });
+    }
   };
+
+  const isPro = rcIsPro || isProfilePremiumActive(profile?.premium_until);
+  const premiumExpirationDate =
+    rcExpirationDate ??
+    (isProfilePremiumActive(profile?.premium_until) ? (profile?.premium_until ?? null) : null);
 
   return (
     <AuthContext.Provider
@@ -271,6 +307,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         user: session?.user ?? null,
         profile,
         isPro,
+        premiumExpirationDate,
         isLoading,
         signOut,
         deleteAccount,

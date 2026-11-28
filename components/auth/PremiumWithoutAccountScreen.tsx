@@ -9,10 +9,10 @@ import {
   Alert,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import Purchases from "react-native-purchases";
 import MenuButton from "@/components/MenuButton";
 import AuthScreen from "@/components/auth/AuthScreen";
 import { useAuth } from "@/context/AuthContext";
+import { restoreAndCheckPro } from "@/lib/revenuecat";
 
 /**
  * Angezeigt wenn der Nutzer FAIRFÜHRER+ gekauft hat, aber (noch) kein Konto
@@ -42,9 +42,16 @@ export default function PremiumWithoutAccountScreen({ startWithRegister = false 
   const handleRestore = async () => {
     setRestoring(true);
     try {
-      await Purchases.restorePurchases();
+      const restored = await restoreAndCheckPro();
       await refreshPro();
-      Alert.alert("Erfolg", "Käufe wurden wiederhergestellt.");
+      if (restored) {
+        Alert.alert("Erfolg", "Deine Käufe wurden erfolgreich wiederhergestellt.");
+      } else {
+        Alert.alert(
+          "Keine Käufe gefunden",
+          "Es wurden keine aktiven Abonnements für dieses Konto gefunden.",
+        );
+      }
     } catch {
       Alert.alert("Fehler", "Wiederherstellung fehlgeschlagen.");
     } finally {
@@ -73,7 +80,8 @@ export default function PremiumWithoutAccountScreen({ startWithRegister = false 
 
         <Text style={s.headline}>Danke für deine Unterstützung!</Text>
         <Text style={s.lead}>
-          Alle Sehenswürdigkeiten und Audio-Guides sind für dich freigeschaltet.
+          Mit deinem Beitrag hältst du den Fairführer frei und unabhängig. Lege jetzt optional ein
+          kostenloses Konto an, um alle FAIRFÜHRER+ Funktionen zu nutzen:
         </Text>
 
         <View style={s.card}>

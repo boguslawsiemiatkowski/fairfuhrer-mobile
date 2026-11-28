@@ -14,7 +14,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { LinearGradient } from "expo-linear-gradient";
 import { useRouter } from "expo-router";
 import Purchases, { PurchasesPackage } from "react-native-purchases";
-import { ENTITLEMENT_ID, isAlreadyOwnedError, restoreAndCheckPro } from "@/lib/revenuecat";
+import { hasPro, isAlreadyOwnedError, restoreAndCheckPro } from "@/lib/revenuecat";
 import { useAuth } from "@/context/AuthContext";
 import { getPaywallContent, type PaywallContent } from "@/lib/directus";
 import AccountBenefitsCard from "@/components/AccountBenefitsCard";
@@ -176,7 +176,7 @@ export default function PaywallScreen() {
     setPurchasing(true);
     try {
       const { customerInfo } = await Purchases.purchasePackage(pkg);
-      if (customerInfo.entitlements.active[ENTITLEMENT_ID]) {
+      if (hasPro(customerInfo)) {
         await finishWithPro();
       }
     } catch (e: any) {
@@ -217,12 +217,14 @@ export default function PaywallScreen() {
 
   const handleRestore = async () => {
     try {
-      const info = await Purchases.restorePurchases();
-      if (info.entitlements.active[ENTITLEMENT_ID]) {
-        await refreshPro();
-        handleClose();
+      const restored = await restoreAndCheckPro();
+      if (restored) {
+        await finishWithPro();
       } else {
-        Alert.alert("Keine Käufe gefunden", "Es wurden keine früheren Käufe gefunden.");
+        Alert.alert(
+          "Keine Käufe gefunden",
+          "Es wurden keine aktiven Abonnements für dieses Konto gefunden.",
+        );
       }
     } catch {
       Alert.alert("Fehler", "Wiederherstellung fehlgeschlagen.");

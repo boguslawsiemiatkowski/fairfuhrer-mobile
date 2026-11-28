@@ -16,7 +16,7 @@ import { supabase } from "@/lib/supabase";
 //      "test_" prefixed key is safe for development).
 const FALLBACK_TEST_KEY = "test_xldOopxcqijWSVcxYwaAdxnykjl";
 
-function resolveApiKey(): string {
+function resolveApiKey(): string | null {
   const iosKey = process.env.EXPO_PUBLIC_RC_KEY_IOS;
   const androidKey = process.env.EXPO_PUBLIC_RC_KEY_ANDROID;
   const testKey = process.env.EXPO_PUBLIC_RC_KEY_TEST;
@@ -24,7 +24,16 @@ function resolveApiKey(): string {
   if (Platform.OS === "ios" && iosKey) return iosKey;
   if (Platform.OS === "android" && androidKey) return androidKey;
   if (testKey) return testKey;
-  return FALLBACK_TEST_KEY;
+
+  if (__DEV__) {
+    return FALLBACK_TEST_KEY;
+  }
+
+  Sentry.captureMessage(`Missing RevenueCat production API key for platform: ${Platform.OS}`, {
+    level: "error",
+    tags: { feature: "rc-init" },
+  });
+  return null;
 }
 
 // ─── Entitlement ────────────────────────────────────────────────────────────
@@ -46,7 +55,12 @@ export function initializePurchases() {
   if (__DEV__) {
     Purchases.setLogLevel(LOG_LEVEL.DEBUG);
   }
-  Purchases.configure({ apiKey: resolveApiKey() });
+  const apiKey = resolveApiKey();
+  if (!apiKey) {
+    console.error("[RevenueCat] No API key configured for this build.");
+    return;
+  }
+  Purchases.configure({ apiKey });
 }
 
 // ─── Identity ───────────────────────────────────────────────────────────────
@@ -157,6 +171,21 @@ export async function getCustomerInfo(): Promise<CustomerInfo | null> {
 export function hasPro(customerInfo: CustomerInfo | null): boolean {
   if (!customerInfo) return false;
   return KNOWN_ENTITLEMENT_IDS.some((id) => id in customerInfo.entitlements.active);
+}
+
+/**
+ * Zwraca datę wygaśnięcia aktywnego entitlementu Pro z obiektu CustomerInfo
+ * (lub null, jeśli brak aktywnej subskrypcji bądź subskrypcja jest bezterminowa).
+ */
+export function getProExpirationDate(customerInfo: CustomerInfo | null): string | null {
+  if (!customerInfo) return null;
+  for (const id of KNOWN_ENTITLEMENT_IDS) {
+    const entitlement = customerInfo.entitlements.active[id];
+    if (entitlement?.expirationDate) {
+      return entitlement.expirationDate;
+    }
+  }
+  return null;
 }
 
 export type CustomerInfoListener = (info: CustomerInfo) => void;

@@ -4,7 +4,6 @@ import Animated, {
   useSharedValue,
   useAnimatedStyle,
   withRepeat,
-  withSequence,
   withTiming,
   Easing,
 } from "react-native-reanimated";
@@ -17,14 +16,7 @@ export function SkeletonBlock({ style }: { style?: StyleProp<ViewStyle> }) {
 
   useEffect(() => {
     opacity.set(
-      withRepeat(
-        withSequence(
-          withTiming(0.88, { duration: 750, easing: Easing.inOut(Easing.ease) }),
-          withTiming(0.38, { duration: 750, easing: Easing.inOut(Easing.ease) }),
-        ),
-        -1,
-        true,
-      ),
+      withRepeat(withTiming(0.88, { duration: 750, easing: Easing.inOut(Easing.ease) }), -1, true),
     );
   }, [opacity]);
 

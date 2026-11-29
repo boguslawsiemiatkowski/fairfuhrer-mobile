@@ -9,7 +9,7 @@ import {
   Alert,
 } from "react-native";
 import * as Linking from "expo-linking";
-import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Mapbox, {
   Camera,
   MapView,
@@ -536,7 +536,7 @@ export default function KarteScreen() {
   );
 
   return (
-    <SafeAreaView style={styles.container} edges={["top", "left", "right"]}>
+    <View style={[styles.container, { paddingTop: insets.top }]}>
       <HomeHeader einstellungen={einstellungen} />
 
       {/* Offline-Hinweis — sichtbar, wenn gespeicherte Daten verwendet werden */}
@@ -896,7 +896,7 @@ export default function KarteScreen() {
       </KeyboardStickyView>
 
       {/* Sugestie — absolute nad bottomSection, poza jego drzewem */}
-    </SafeAreaView>
+    </View>
   );
 }
 

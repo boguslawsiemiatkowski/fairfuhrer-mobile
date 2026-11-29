@@ -8,7 +8,7 @@ import {
   ActivityIndicator,
   Alert,
 } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useRouter, useScrollToTop } from "expo-router";
 import * as Location from "expo-location";
 import Svg, { Polygon, Circle } from "react-native-svg";
@@ -46,6 +46,7 @@ function withAudioOnly(places: DirectusOrte[]): DirectusOrte[] {
 
 export default function TourScreen() {
   const router = useRouter();
+  const insets = useSafeAreaInsets();
   const scrollRef = useRef<ComponentRef<typeof ScrollView>>(null);
   useScrollToTop(scrollRef);
   const { isPro } = useAuth();
@@ -189,7 +190,7 @@ export default function TourScreen() {
   );
 
   return (
-    <SafeAreaView style={s.container} edges={["top", "left", "right"]}>
+    <View style={[s.container, { paddingTop: insets.top }]}>
       {/* Logo + Burger wie auf Liste und Karte — außerhalb der ScrollView,
           damit die Kopfzeile beim Scrollen stehen bleibt und das Menü auf
           allen Tabs an derselben Stelle sitzt. */}
@@ -275,7 +276,7 @@ export default function TourScreen() {
           )}
         </ScrollView>
       )}
-    </SafeAreaView>
+    </View>
   );
 }
 

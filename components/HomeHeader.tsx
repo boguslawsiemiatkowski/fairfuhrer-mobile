@@ -23,6 +23,8 @@ export default function HomeHeader({ einstellungen }: HomeHeaderProps) {
         <View style={styles.logoCenterWrap}>
           <Image
             source={logoSource}
+            recyclingKey="fairfuehrer-header-logo"
+            transition={0}
             style={styles.logoImage}
             contentFit="contain"
             cachePolicy="memory-disk"

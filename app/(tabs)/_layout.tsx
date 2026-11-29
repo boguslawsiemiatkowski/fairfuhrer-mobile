@@ -79,7 +79,6 @@ export default function TabsLayout() {
   return (
     <Tabs
       backBehavior="history"
-      detachInactiveScreens={false}
       screenOptions={{
         headerShown: false,
         // Renderuj wszystkie taby od razu (lazy=false) żeby Tour nie miał

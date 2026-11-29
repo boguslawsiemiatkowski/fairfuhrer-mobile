@@ -10,7 +10,7 @@ import {
   useWindowDimensions,
 } from "react-native";
 import * as Linking from "expo-linking";
-import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useRouter, useFocusEffect, useScrollToTop } from "expo-router";
 import { KeyboardStickyView } from "react-native-keyboard-controller";
 import Svg, { Polygon, Circle } from "react-native-svg";
@@ -311,7 +311,7 @@ export default function ListeScreen() {
 
   if (isLoading) {
     return (
-      <SafeAreaView style={styles.container} edges={["top", "left", "right"]}>
+      <View style={[styles.container, { paddingTop: insets.top }]}>
         <HomeHeader einstellungen={einstellungen} />
         <View style={styles.middleContent}>
           <View style={styles.aboveCards}>
@@ -347,20 +347,20 @@ export default function ListeScreen() {
           <View style={styles.searchSkeletonBar} />
           <View style={styles.kategorieSkeletonBar} />
         </View>
-      </SafeAreaView>
+      </View>
     );
   }
 
   if (error) {
     return (
-      <SafeAreaView style={[styles.container, styles.centered]} edges={["top", "left", "right"]}>
+      <View style={[styles.container, styles.centered, { paddingTop: insets.top }]}>
         <Text style={styles.errorText}>{error}</Text>
-      </SafeAreaView>
+      </View>
     );
   }
 
   return (
-    <SafeAreaView style={styles.container} edges={["top", "left", "right"]}>
+    <View style={[styles.container, { paddingTop: insets.top }]}>
       {/* Logo + Menu */}
       <HomeHeader einstellungen={einstellungen} />
 
@@ -492,7 +492,7 @@ export default function ListeScreen() {
           isPro={isPro}
         />
       </KeyboardStickyView>
-    </SafeAreaView>
+    </View>
   );
 }
 

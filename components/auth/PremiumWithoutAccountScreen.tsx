@@ -8,7 +8,7 @@ import {
   ActivityIndicator,
   Alert,
 } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import MenuButton from "@/components/MenuButton";
 import AuthScreen from "@/components/auth/AuthScreen";
 import { useAuth } from "@/context/AuthContext";
@@ -36,6 +36,7 @@ interface Props {
 
 export default function PremiumWithoutAccountScreen({ startWithRegister = false }: Props = {}) {
   const { refreshPro } = useAuth();
+  const insets = useSafeAreaInsets();
   const [showAuth, setShowAuth] = useState(startWithRegister);
   const [prevStartWithRegister, setPrevStartWithRegister] = useState(startWithRegister);
   if (startWithRegister !== prevStartWithRegister) {
@@ -74,7 +75,7 @@ export default function PremiumWithoutAccountScreen({ startWithRegister = false 
   }
 
   return (
-    <SafeAreaView style={s.container} edges={["top", "left", "right"]}>
+    <View style={[s.container, { paddingTop: insets.top }]}>
       <View style={s.header}>
         <Text style={s.headerTitle}>Dein Konto</Text>
         <MenuButton />
@@ -143,7 +144,7 @@ export default function PremiumWithoutAccountScreen({ startWithRegister = false 
           </TouchableOpacity>
         </View>
       </ScrollView>
-    </SafeAreaView>
+    </View>
   );
 }
 

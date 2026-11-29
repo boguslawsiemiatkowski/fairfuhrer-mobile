@@ -1,9 +1,30 @@
-import { View, Text, TouchableOpacity, StyleSheet, Platform } from "react-native";
+import { useCallback, useEffect } from "react";
+import {
+  View,
+  Text,
+  TouchableOpacity,
+  StyleSheet,
+  Platform,
+  useWindowDimensions,
+} from "react-native";
 import { Image } from "expo-image";
 import { useRouter, usePathname } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import Animated, { FadeInDown, FadeOutDown, useReducedMotion } from "react-native-reanimated";
-import Svg, { Polygon, Rect } from "react-native-svg";
+import Animated, {
+  FadeInDown,
+  FadeOutDown,
+  useReducedMotion,
+  useSharedValue,
+  useAnimatedStyle,
+  withSpring,
+  withTiming,
+  clamp,
+  interpolate,
+  Extrapolation,
+} from "react-native-reanimated";
+import { GestureDetector, usePanGesture } from "react-native-gesture-handler";
+import { scheduleOnRN } from "react-native-worklets";
+import Svg, { Path, Polygon, Rect } from "react-native-svg";
 import {
   usePlaylistStore,
   selectCurrentPlace,
@@ -11,6 +32,7 @@ import {
 } from "@/stores/playlistStore";
 import { getMainImageUrl } from "@/lib/mediaUrls";
 import { resolveMediaUri } from "@/lib/mediaCache";
+import { triggerSelectionHaptic } from "@/lib/haptics";
 
 // ─── Layout constants ───────────────────────────────────────────────────────
 // Musi być zsynchronizowane z app/(tabs)/_layout.tsx:
@@ -48,6 +70,19 @@ function NextIcon() {
     <Svg width={22} height={22} viewBox="0 0 24 24">
       <Polygon points="7,6 15,12 7,18" fill="#fff" />
       <Rect x="15.5" y="6" width="2" height="12" fill="#fff" />
+    </Svg>
+  );
+}
+
+function CloseIcon() {
+  return (
+    <Svg width={16} height={16} viewBox="0 0 24 24" fill="none">
+      <Path
+        d="M18 6L6 18M6 6l12 12"
+        stroke="rgba(255,255,255,0.78)"
+        strokeWidth={2.2}
+        strokeLinecap="round"
+      />
     </Svg>
   );
 }
@@ -143,17 +178,72 @@ export default function MiniPlayer() {
   const router = useRouter();
   const pathname = usePathname();
   const insets = useSafeAreaInsets();
+  const { width: screenWidth } = useWindowDimensions();
   const isActive = usePlaylistStore(selectIsPlaylistActive);
   const currentPlace = usePlaylistStore(selectCurrentPlace);
   const isPlaying = usePlaylistStore((s) => s.isPlaying);
   const togglePlay = usePlaylistStore((s) => s.togglePlay);
   const next = usePlaylistStore((s) => s.next);
+  const stop = usePlaylistStore((s) => s.stop);
   const queueLength = usePlaylistStore((s) => s.queue.length);
   const currentIndex = usePlaylistStore((s) => s.currentIndex);
 
+  const translateX = useSharedValue(0);
+
   // Widoczny tylko na tabach — modalne ekrany zasłaniają MiniPlayera całkowicie.
   const showOnThisRoute = TAB_ROUTES.has(pathname);
-  if (!isActive || !currentPlace || !showOnThisRoute) return null;
+  const isVisible = isActive && currentPlace !== null && showOnThisRoute;
+
+  useEffect(() => {
+    if (isVisible) {
+      translateX.set(0);
+    }
+  }, [isVisible, currentPlace?.id, translateX]);
+
+  const handleDismiss = useCallback(() => {
+    triggerSelectionHaptic();
+    stop();
+  }, [stop]);
+
+  // Gest przesunięcia w prawo (swipe-to-dismiss) na wątku UI
+  const panGesture = usePanGesture({
+    enabled: isVisible,
+    activeOffsetX: 12,
+    failOffsetY: [-18, 18],
+    onUpdate: (e) => {
+      "worklet";
+      translateX.set(clamp(e.translationX, 0, screenWidth));
+    },
+    onDeactivate: (e) => {
+      "worklet";
+      if (e.translationX > screenWidth * 0.28 || e.velocityX > 550) {
+        translateX.set(
+          withTiming(screenWidth, { duration: 160 }, (finished) => {
+            if (finished) {
+              scheduleOnRN(handleDismiss);
+            }
+          }),
+        );
+      } else {
+        translateX.set(
+          withSpring(0, {
+            damping: 26,
+            stiffness: 260,
+            mass: 0.9,
+            velocity: e.velocityX,
+            overshootClamping: true,
+          }),
+        );
+      }
+    },
+  });
+
+  const swipeAnimatedStyle = useAnimatedStyle(() => ({
+    transform: [{ translateX: translateX.get() }],
+    opacity: interpolate(translateX.get(), [0, screenWidth * 0.85], [1, 0.25], Extrapolation.CLAMP),
+  }));
+
+  if (!isVisible || !currentPlace) return null;
 
   // Wysokość tab-bara — musi zgadzać się z (tabs)/_layout.tsx:
   //   height: 60 + Math.max(insets.bottom, 16)
@@ -163,72 +253,89 @@ export default function MiniPlayer() {
   const imageUrl = resolveMediaUri(getMainImageUrl(currentPlace), "image");
 
   return (
-    <Animated.View
-      entering={MINI_PLAYER_ENTER}
-      exiting={MINI_PLAYER_EXIT}
-      style={[
-        styles.wrapper,
-        {
-          bottom: tabBarHeight,
-          // Na Androidzie dodać cień żeby MiniPlayer nie zlał się z tab-barem
-          ...(Platform.OS === "android" ? { elevation: 8 } : {}),
-        },
-      ]}
-    >
-      <TouchableOpacity
-        activeOpacity={0.9}
-        style={styles.container}
-        onPress={() => router.navigate("/player")}
+    <GestureDetector gesture={panGesture}>
+      <Animated.View
+        entering={MINI_PLAYER_ENTER}
+        exiting={MINI_PLAYER_EXIT}
+        style={[
+          styles.wrapper,
+          {
+            bottom: tabBarHeight,
+            // Na Androidzie dodać cień żeby MiniPlayer nie zlał się z tab-barem
+            ...(Platform.OS === "android" ? { elevation: 8 } : {}),
+          },
+        ]}
       >
-        {imageUrl ? (
-          <Image
-            source={{ uri: imageUrl }}
-            recyclingKey={String(currentPlace.id)}
-            style={styles.thumb}
-            contentFit="cover"
-            transition={120}
-            cachePolicy="memory-disk"
-          />
-        ) : (
-          <View style={[styles.thumb, styles.thumbPlaceholder]} />
-        )}
+        <Animated.View style={[styles.swipeLayer, swipeAnimatedStyle]}>
+          <TouchableOpacity
+            activeOpacity={0.9}
+            style={styles.container}
+            onPress={() => router.navigate("/player")}
+          >
+            {imageUrl ? (
+              <Image
+                source={{ uri: imageUrl }}
+                recyclingKey={String(currentPlace.id)}
+                style={styles.thumb}
+                contentFit="cover"
+                transition={120}
+                cachePolicy="memory-disk"
+              />
+            ) : (
+              <View style={[styles.thumb, styles.thumbPlaceholder]} />
+            )}
 
-        <View style={styles.info}>
-          <View style={styles.titleRow}>
-            <EqualizerIndicator isPlaying={isPlaying} />
-            <Text style={styles.title} numberOfLines={1}>
-              {currentPlace.Name}
-            </Text>
-          </View>
-          <Text style={styles.subtitle} numberOfLines={1}>
-            {currentIndex + 1} / {queueLength}
-            {currentPlace.Stadt ? ` · ${currentPlace.Stadt}` : ""}
-          </Text>
-        </View>
+            <View style={styles.info}>
+              <View style={styles.titleRow}>
+                <EqualizerIndicator isPlaying={isPlaying} />
+                <Text style={styles.title} numberOfLines={1}>
+                  {currentPlace.Name}
+                </Text>
+              </View>
+              <Text style={styles.subtitle} numberOfLines={1}>
+                {currentIndex + 1} / {queueLength}
+                {currentPlace.Stadt ? ` · ${currentPlace.Stadt}` : ""}
+              </Text>
+            </View>
 
-        <TouchableOpacity
-          onPress={(e) => {
-            e.stopPropagation();
-            togglePlay();
-          }}
-          style={styles.controlBtn}
-          hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
-        >
-          {isPlaying ? <PauseIcon /> : <PlayIcon />}
-        </TouchableOpacity>
+            <TouchableOpacity
+              onPress={(e) => {
+                e.stopPropagation();
+                togglePlay();
+              }}
+              style={styles.controlBtn}
+              hitSlop={{ top: 10, bottom: 10, left: 8, right: 8 }}
+            >
+              {isPlaying ? <PauseIcon /> : <PlayIcon />}
+            </TouchableOpacity>
 
-        <TouchableOpacity
-          onPress={(e) => {
-            e.stopPropagation();
-            next();
-          }}
-          style={styles.controlBtn}
-          hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
-        >
-          <NextIcon />
-        </TouchableOpacity>
-      </TouchableOpacity>
-    </Animated.View>
+            <TouchableOpacity
+              onPress={(e) => {
+                e.stopPropagation();
+                next();
+              }}
+              style={styles.controlBtn}
+              hitSlop={{ top: 10, bottom: 10, left: 8, right: 8 }}
+            >
+              <NextIcon />
+            </TouchableOpacity>
+
+            <TouchableOpacity
+              onPress={(e) => {
+                e.stopPropagation();
+                handleDismiss();
+              }}
+              style={styles.closeBtn}
+              hitSlop={{ top: 12, bottom: 12, left: 8, right: 12 }}
+              accessibilityRole="button"
+              accessibilityLabel="Player schließen"
+            >
+              <CloseIcon />
+            </TouchableOpacity>
+          </TouchableOpacity>
+        </Animated.View>
+      </Animated.View>
+    </GestureDetector>
   );
 }
 
@@ -240,6 +347,9 @@ const styles = StyleSheet.create({
     left: 0,
     right: 0,
     height: MINI_PLAYER_HEIGHT,
+  },
+  swipeLayer: {
+    flex: 1,
     backgroundColor: "#18222F",
     borderTopWidth: 1,
     borderTopColor: "rgba(255,255,255,0.06)",
@@ -255,7 +365,7 @@ const styles = StyleSheet.create({
     alignItems: "center",
     paddingHorizontal: 12,
     paddingVertical: 8,
-    gap: 12,
+    gap: 8,
   },
   thumb: {
     width: 44,
@@ -301,11 +411,19 @@ const styles = StyleSheet.create({
     fontFamily: "FiraSansCondensed_400Regular",
   },
   controlBtn: {
-    width: 40,
-    height: 40,
+    width: 38,
+    height: 38,
     alignItems: "center",
     justifyContent: "center",
-    borderRadius: 20,
+    borderRadius: 19,
     backgroundColor: "rgba(252,108,20,0.9)",
+  },
+  closeBtn: {
+    width: 30,
+    height: 30,
+    alignItems: "center",
+    justifyContent: "center",
+    borderRadius: 15,
+    backgroundColor: "rgba(255,255,255,0.1)",
   },
 });

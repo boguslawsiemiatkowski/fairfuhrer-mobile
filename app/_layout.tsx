@@ -303,7 +303,7 @@ function RootLayout() {
   // ihn in SDK 55 NICHT mehr automatisch hinzu — daher hier explizit.
   return (
     <GestureHandlerRootView style={{ flex: 1 }}>
-      <KeyboardProvider>
+      <KeyboardProvider statusBarTranslucent navigationBarTranslucent preserveEdgeToEdge>
         <AuthProvider>
           <DrawerProvider>
             <StatusBar style="dark" animated />

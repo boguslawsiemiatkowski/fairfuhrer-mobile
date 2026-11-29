@@ -12,7 +12,7 @@ import {
 import { Image } from "expo-image";
 import { KeyboardAwareScrollView } from "react-native-keyboard-controller";
 import { restoreAndCheckPro } from "@/lib/revenuecat";
-import { SafeAreaView } from "react-native-safe-area-context";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { LinearGradient } from "expo-linear-gradient";
 import { useRouter } from "expo-router";
 import Animated from "react-native-reanimated";
@@ -122,6 +122,7 @@ interface AuthScreenProps {
 
 export default function AuthScreen({ initialView = "welcome", onBack }: AuthScreenProps = {}) {
   const router = useRouter();
+  const insets = useSafeAreaInsets();
   const [view, setView] = useState<AuthView>(initialView);
   const [prevInitialView, setPrevInitialView] = useState<AuthView>(initialView);
   if (initialView !== prevInitialView) {
@@ -315,7 +316,7 @@ export default function AuthScreen({ initialView = "welcome", onBack }: AuthScre
 
   if (registerSuccess) {
     return (
-      <SafeAreaView style={s.container} edges={["top", "left", "right"]}>
+      <View style={[s.container, { paddingTop: insets.top }]}>
         <View style={s.centerContent}>
           <Text style={s.formTitle}>{t.brand_title}</Text>
           <Text style={s.successTitle}>{t.reg_success_title}</Text>
@@ -324,13 +325,13 @@ export default function AuthScreen({ initialView = "welcome", onBack }: AuthScre
             <Text style={s.link}>{t.back_to_login}</Text>
           </TouchableOpacity>
         </View>
-      </SafeAreaView>
+      </View>
     );
   }
 
   if (view === "welcome") {
     return (
-      <SafeAreaView style={s.container} edges={["top", "left", "right"]}>
+      <View style={[s.container, { paddingTop: insets.top }]}>
         <ScrollView
           contentContainerStyle={s.welcomeContent}
           keyboardShouldPersistTaps="handled"
@@ -411,13 +412,13 @@ export default function AuthScreen({ initialView = "welcome", onBack }: AuthScre
             <AccountBenefitsCard />
           </View>
         </ScrollView>
-      </SafeAreaView>
+      </View>
     );
   }
 
   if (view === "forgot") {
     return (
-      <SafeAreaView style={s.container} edges={["top", "left", "right"]}>
+      <View style={[s.container, { paddingTop: insets.top }]}>
         <View style={s.headerPlaceholder}>
           <TouchableOpacity onPress={() => switchView("login")} style={s.headerSpacer} hitSlop={8}>
             <Text style={s.backBtnText}>{t.back_btn}</Text>
@@ -476,13 +477,13 @@ export default function AuthScreen({ initialView = "welcome", onBack }: AuthScre
             </>
           )}
         </KeyboardAwareScrollView>
-      </SafeAreaView>
+      </View>
     );
   }
 
   const isReg = view === "register";
   return (
-    <SafeAreaView style={s.container} edges={["top", "left", "right"]}>
+    <View style={[s.container, { paddingTop: insets.top }]}>
       <View style={s.headerPlaceholder}>
         <TouchableOpacity
           onPress={onBack ?? (() => switchView("welcome"))}
@@ -614,7 +615,7 @@ export default function AuthScreen({ initialView = "welcome", onBack }: AuthScre
           </Text>
         </Text>
       </KeyboardAwareScrollView>
-    </SafeAreaView>
+    </View>
   );
 }
 

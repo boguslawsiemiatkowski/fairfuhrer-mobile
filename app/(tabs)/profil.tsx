@@ -7,7 +7,7 @@ import {
   ScrollView,
   ActivityIndicator,
 } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useLocalSearchParams, useRouter, useScrollToTop } from "expo-router";
 import {
   KeyboardAwareScrollView,
@@ -27,12 +27,13 @@ type AccountSection = "profil" | "einstellungen" | "offline-karten" | "premium" 
 
 function AccountScreen() {
   const { user, profile, isPro, signOut, deleteAccount, refreshProfile, refreshPro } = useAuth();
+  const insets = useSafeAreaInsets();
   const [activeSection, setActiveSection] = useState<AccountSection>("profil");
   const scrollRef = useRef<KeyboardAwareScrollViewRef>(null);
   useScrollToTop(scrollRef);
 
   return (
-    <SafeAreaView style={s.container} edges={["top", "left", "right"]}>
+    <View style={[s.container, { paddingTop: insets.top }]}>
       {/* Header — minimalna identyfikacja konta: email + plan. Avatar/username
           świadomie pominięte, dopóki nie ma realnych community-features. */}
       <View style={s.accountHeader}>
@@ -101,12 +102,13 @@ function AccountScreen() {
         )}
         {activeSection === "redaktion" && <RedaktionSection user={user} />}
       </KeyboardAwareScrollView>
-    </SafeAreaView>
+    </View>
   );
 }
 
 export default function ProfilScreen() {
   const { user, isPro, isLoading } = useAuth();
+  const insets = useSafeAreaInsets();
   // `?register=1` — gesetzt von Screens, deren CTA schon "Konto anlegen"
   // heißt (purchase-success). Der Nutzer landet dann sofort im Formular
   // statt auf einer weiteren Zwischenseite mit demselben Button.
@@ -136,11 +138,11 @@ export default function ProfilScreen() {
 
   if (isLoading) {
     return (
-      <SafeAreaView style={s.container} edges={["top", "left", "right"]}>
+      <View style={[s.container, { paddingTop: insets.top }]}>
         <View style={s.centerContent}>
           <ActivityIndicator color="#fc6c14" />
         </View>
-      </SafeAreaView>
+      </View>
     );
   }
 

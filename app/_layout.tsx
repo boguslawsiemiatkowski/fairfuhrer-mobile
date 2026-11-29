@@ -1,17 +1,15 @@
 import { useEffect, useState } from "react";
 import { Stack, useNavigationContainerRef } from "expo-router";
 import { StatusBar } from "expo-status-bar";
-import { View } from "react-native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import * as SplashScreen from "expo-splash-screen";
 import * as Sentry from "@sentry/react-native";
-import { useFonts, Anton_400Regular } from "@expo-google-fonts/anton";
-import {
-  FiraSansCondensed_400Regular,
-  FiraSansCondensed_500Medium,
-  FiraSansCondensed_600SemiBold,
-  FiraSansCondensed_700Bold,
-} from "@expo-google-fonts/fira-sans-condensed";
+import { useFonts } from "expo-font";
+import { Anton_400Regular } from "@expo-google-fonts/anton/400Regular";
+import { FiraSansCondensed_400Regular } from "@expo-google-fonts/fira-sans-condensed/400Regular";
+import { FiraSansCondensed_500Medium } from "@expo-google-fonts/fira-sans-condensed/500Medium";
+import { FiraSansCondensed_600SemiBold } from "@expo-google-fonts/fira-sans-condensed/600SemiBold";
+import { FiraSansCondensed_700Bold } from "@expo-google-fonts/fira-sans-condensed/700Bold";
 import NetInfo from "@react-native-community/netinfo";
 import { AuthProvider, useAuth } from "@/context/AuthContext";
 import { DrawerProvider, useDrawer } from "@/context/DrawerContext";
@@ -191,7 +189,7 @@ function RootLayout() {
     }
   }, [navigationRef]);
 
-  const [fontsLoaded] = useFonts({
+  const [fontsLoaded, fontError] = useFonts({
     Anton_400Regular,
     FiraSansCondensed_400Regular,
     FiraSansCondensed_500Medium,
@@ -199,8 +197,14 @@ function RootLayout() {
     FiraSansCondensed_700Bold,
   });
 
-  if (!fontsLoaded) {
-    return <View style={{ flex: 1, backgroundColor: "#fff" }} />;
+  useEffect(() => {
+    if (fontError) {
+      Sentry.captureException(fontError, { tags: { feature: "fonts-init" } });
+    }
+  }, [fontError]);
+
+  if (!fontsLoaded && !fontError) {
+    return null;
   }
 
   // GestureHandlerRootView ist Pflicht für react-native-gesture-handler

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef } from "react";
-import { Image, StyleSheet } from "react-native";
+import { StyleSheet } from "react-native";
+import { Image } from "expo-image";
 import Animated from "react-native-reanimated";
 
 interface Props {
@@ -50,7 +51,7 @@ export default function AnimatedSplash({ onFinished }: Props) {
       ]}
       onCSSAnimationEnd={finish}
     >
-      <Image source={require("@/assets/splash.png")} style={styles.logo} resizeMode="contain" />
+      <Image source={require("@/assets/splash.png")} style={styles.logo} contentFit="contain" />
     </Animated.View>
   );
 }

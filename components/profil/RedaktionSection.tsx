@@ -5,10 +5,10 @@ import {
   TextInput,
   TouchableOpacity,
   ActivityIndicator,
-  Image,
   StyleSheet,
   ScrollView,
 } from "react-native";
+import { Image } from "expo-image";
 import * as ImagePicker from "expo-image-picker";
 import * as DocumentPicker from "expo-document-picker";
 import Animated from "react-native-reanimated";
@@ -430,7 +430,9 @@ export default function RedaktionSection({ user: _user }: Props) {
       {/* Titelbild */}
       <View style={s.fieldGroup}>
         <Text style={s.fieldLabel}>{t.label_titelbild}</Text>
-        {titelbildPreview && <Image source={{ uri: titelbildPreview }} style={s.imagePreview} />}
+        {titelbildPreview && (
+          <Image source={{ uri: titelbildPreview }} style={s.imagePreview} contentFit="cover" />
+        )}
         <TouchableOpacity style={s.uploadBtn} onPress={pickTitelbild} disabled={titelbildUploading}>
           {titelbildUploading ? (
             <ActivityIndicator color="#fff" />
@@ -460,7 +462,7 @@ export default function RedaktionSection({ user: _user }: Props) {
           <View style={s.galerieRow}>
             {galeriePreviews.map((uri, i) => (
               <View key={i} style={s.galerieItem}>
-                <Image source={{ uri }} style={s.galerieImg} />
+                <Image source={{ uri }} style={s.galerieImg} contentFit="cover" />
                 <TouchableOpacity style={s.galerieRemoveBtn} onPress={() => removeGalerieItem(i)}>
                   <Text style={s.galerieRemoveText}>×</Text>
                 </TouchableOpacity>

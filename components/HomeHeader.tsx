@@ -1,31 +1,34 @@
 import React from "react";
-import { View, Text, StyleSheet } from "react-native";
+import { View, StyleSheet } from "react-native";
 import { Image } from "expo-image";
 import MenuButton from "./MenuButton";
 import type { DirectusEinstellungen } from "@/types";
 
 const DIRECTUS_URL = process.env.EXPO_PUBLIC_DIRECTUS_URL ?? "";
+const FALLBACK_LOGO = require("@/assets/logo-fairfuehrer.png");
 
 interface HomeHeaderProps {
   einstellungen: DirectusEinstellungen | null;
 }
 
 export default function HomeHeader({ einstellungen }: HomeHeaderProps) {
+  const logoSource = einstellungen?.Logo
+    ? { uri: `${DIRECTUS_URL}/assets/${einstellungen.Logo}` }
+    : FALLBACK_LOGO;
+
   return (
     <View style={styles.header}>
       <View style={styles.headerRow}>
         <View style={styles.headerSpacer} />
         <View style={styles.logoCenterWrap}>
-          {einstellungen?.Logo ? (
-            <Image
-              source={{ uri: `${DIRECTUS_URL}/assets/${einstellungen.Logo}` }}
-              style={styles.logoImage}
-              contentFit="contain"
-              cachePolicy="memory-disk"
-            />
-          ) : (
-            <Text style={styles.logo}>FAIRFÜHRER</Text>
-          )}
+          <Image
+            source={logoSource}
+            placeholder={FALLBACK_LOGO}
+            placeholderContentFit="contain"
+            style={styles.logoImage}
+            contentFit="contain"
+            cachePolicy="memory-disk"
+          />
         </View>
         <View style={styles.headerMenuSlot}>
           <MenuButton />

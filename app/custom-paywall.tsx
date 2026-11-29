@@ -286,7 +286,7 @@ export default function PaywallScreen() {
         <View style={s.benefitsSection}>
           <AccountBenefitsCard
             onCtaPress={() => {
-              router.dismissTo("/(tabs)/profil");
+              router.dismissTo({ pathname: "/(tabs)/profil", params: { register: "1" } });
             }}
           />
         </View>

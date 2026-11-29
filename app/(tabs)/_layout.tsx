@@ -79,6 +79,7 @@ export default function TabsLayout() {
   return (
     <Tabs
       backBehavior="history"
+      detachInactiveScreens={false}
       screenOptions={{
         headerShown: false,
         // Renderuj wszystkie taby od razu (lazy=false) żeby Tour nie miał
@@ -87,7 +88,6 @@ export default function TabsLayout() {
         // widoczne jako lag. Z lazy=false Tour renderuje się w tle podczas
         // ekranu splash, więc pierwszy tap jest natychmiastowy.
         lazy: false,
-        tabBarHideOnKeyboard: true,
         tabBarLabelPosition: "below-icon",
         sceneStyle: {
           backgroundColor: "#f8f8ff",

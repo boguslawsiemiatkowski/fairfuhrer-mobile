@@ -37,6 +37,13 @@ interface Props {
 export default function PremiumWithoutAccountScreen({ startWithRegister = false }: Props = {}) {
   const { refreshPro } = useAuth();
   const [showAuth, setShowAuth] = useState(startWithRegister);
+  const [prevStartWithRegister, setPrevStartWithRegister] = useState(startWithRegister);
+  if (startWithRegister !== prevStartWithRegister) {
+    setPrevStartWithRegister(startWithRegister);
+    if (startWithRegister) {
+      setShowAuth(true);
+    }
+  }
   const [restoring, setRestoring] = useState(false);
 
   const handleRestore = async () => {

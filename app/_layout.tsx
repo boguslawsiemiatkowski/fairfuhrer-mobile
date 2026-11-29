@@ -4,6 +4,7 @@ import { Stack, useNavigationContainerRef, type ErrorBoundaryProps } from "expo-
 import { SafeAreaView } from "react-native-safe-area-context";
 import { StatusBar } from "expo-status-bar";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
+import { KeyboardProvider } from "react-native-keyboard-controller";
 import * as SplashScreen from "expo-splash-screen";
 import * as Sentry from "@sentry/react-native";
 import { useFonts } from "expo-font";
@@ -302,12 +303,14 @@ function RootLayout() {
   // ihn in SDK 55 NICHT mehr automatisch hinzu — daher hier explizit.
   return (
     <GestureHandlerRootView style={{ flex: 1 }}>
-      <AuthProvider>
-        <DrawerProvider>
-          <StatusBar style="dark" animated />
-          <RootLayoutNav />
-        </DrawerProvider>
-      </AuthProvider>
+      <KeyboardProvider>
+        <AuthProvider>
+          <DrawerProvider>
+            <StatusBar style="dark" animated />
+            <RootLayoutNav />
+          </DrawerProvider>
+        </AuthProvider>
+      </KeyboardProvider>
     </GestureHandlerRootView>
   );
 }

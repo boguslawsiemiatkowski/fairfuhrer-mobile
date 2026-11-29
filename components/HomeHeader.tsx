@@ -23,8 +23,6 @@ export default function HomeHeader({ einstellungen }: HomeHeaderProps) {
         <View style={styles.logoCenterWrap}>
           <Image
             source={logoSource}
-            placeholder={FALLBACK_LOGO}
-            placeholderContentFit="contain"
             style={styles.logoImage}
             contentFit="contain"
             cachePolicy="memory-disk"

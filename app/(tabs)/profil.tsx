@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ComponentRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   View,
   Text,
@@ -9,6 +9,10 @@ import {
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useLocalSearchParams, useRouter, useScrollToTop } from "expo-router";
+import {
+  KeyboardAwareScrollView,
+  type KeyboardAwareScrollViewRef,
+} from "react-native-keyboard-controller";
 import { useAuth } from "@/context/AuthContext";
 import MenuButton from "@/components/MenuButton";
 import AuthScreen from "@/components/auth/AuthScreen";
@@ -24,7 +28,7 @@ type AccountSection = "profil" | "einstellungen" | "offline-karten" | "premium" 
 function AccountScreen() {
   const { user, profile, isPro, signOut, deleteAccount, refreshProfile, refreshPro } = useAuth();
   const [activeSection, setActiveSection] = useState<AccountSection>("profil");
-  const scrollRef = useRef<ComponentRef<typeof ScrollView>>(null);
+  const scrollRef = useRef<KeyboardAwareScrollViewRef>(null);
   useScrollToTop(scrollRef);
 
   return (
@@ -74,8 +78,9 @@ function AccountScreen() {
       </ScrollView>
 
       {/* Content */}
-      <ScrollView
+      <KeyboardAwareScrollView
         ref={scrollRef}
+        bottomOffset={24}
         style={{ flex: 1 }}
         contentContainerStyle={s.sectionContent}
         keyboardShouldPersistTaps="handled"
@@ -95,7 +100,7 @@ function AccountScreen() {
           <PremiumSection isPro={isPro} refreshPro={refreshPro} profile={profile} />
         )}
         {activeSection === "redaktion" && <RedaktionSection user={user} />}
-      </ScrollView>
+      </KeyboardAwareScrollView>
     </SafeAreaView>
   );
 }

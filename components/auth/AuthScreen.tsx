@@ -6,12 +6,11 @@ import {
   TouchableOpacity,
   StyleSheet,
   ActivityIndicator,
-  KeyboardAvoidingView,
-  Platform,
   ScrollView,
   Alert,
 } from "react-native";
 import { Image } from "expo-image";
+import { KeyboardAwareScrollView } from "react-native-keyboard-controller";
 import { restoreAndCheckPro } from "@/lib/revenuecat";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { LinearGradient } from "expo-linear-gradient";
@@ -124,6 +123,13 @@ interface AuthScreenProps {
 export default function AuthScreen({ initialView = "welcome", onBack }: AuthScreenProps = {}) {
   const router = useRouter();
   const [view, setView] = useState<AuthView>(initialView);
+  const [prevInitialView, setPrevInitialView] = useState<AuthView>(initialView);
+  if (initialView !== prevInitialView) {
+    setPrevInitialView(initialView);
+    if (initialView !== "welcome") {
+      setView(initialView);
+    }
+  }
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
@@ -412,86 +418,8 @@ export default function AuthScreen({ initialView = "welcome", onBack }: AuthScre
   if (view === "forgot") {
     return (
       <SafeAreaView style={s.container} edges={["top", "left", "right"]}>
-        <KeyboardAvoidingView
-          behavior={Platform.OS === "ios" ? "padding" : "height"}
-          style={{ flex: 1 }}
-        >
-          <View style={s.headerPlaceholder}>
-            <TouchableOpacity
-              onPress={() => switchView("login")}
-              style={s.headerSpacer}
-              hitSlop={8}
-            >
-              <Text style={s.backBtnText}>{t.back_btn}</Text>
-            </TouchableOpacity>
-            <View style={s.headerMenuSlot}>
-              <MenuButton />
-            </View>
-          </View>
-
-          <ScrollView contentContainerStyle={s.formContent} keyboardShouldPersistTaps="handled">
-            <Text style={s.formTitle}>{t.brand_title}</Text>
-            <Text style={s.formHeadline}>{t.forgot_headline}</Text>
-
-            {forgotSuccess ? (
-              <>
-                <Text style={s.successText}>{t.forgot_success}</Text>
-                <TouchableOpacity onPress={() => switchView("login")}>
-                  <Text style={s.link}>{t.back_to_login}</Text>
-                </TouchableOpacity>
-              </>
-            ) : (
-              <>
-                <Text style={s.hintText}>{t.forgot_hint}</Text>
-
-                {error && <Text style={s.errorText}>{error}</Text>}
-
-                <View style={s.fieldGroup}>
-                  <Text style={s.fieldLabel}>E-Mail</Text>
-                  <AnimatedTextInput
-                    style={[s.input, INPUT_FOCUS_TRANSITION]}
-                    placeholder="deine@email.de"
-                    placeholderTextColor="rgba(24, 23, 22, 0.5)"
-                    value={email}
-                    onChangeText={setEmail}
-                    autoCapitalize="none"
-                    keyboardType="email-address"
-                    autoComplete="email"
-                  />
-                </View>
-
-                <TouchableOpacity
-                  style={[s.button, isLoading && s.buttonDisabled]}
-                  onPress={handleForgotPassword}
-                  disabled={isLoading}
-                >
-                  {isLoading ? (
-                    <ActivityIndicator color="#fc6c14" />
-                  ) : (
-                    <Text style={s.buttonText}>{t.forgot_btn}</Text>
-                  )}
-                </TouchableOpacity>
-              </>
-            )}
-          </ScrollView>
-        </KeyboardAvoidingView>
-      </SafeAreaView>
-    );
-  }
-
-  const isReg = view === "register";
-  return (
-    <SafeAreaView style={s.container} edges={["top", "left", "right"]}>
-      <KeyboardAvoidingView
-        behavior={Platform.OS === "ios" ? "padding" : "height"}
-        style={{ flex: 1 }}
-      >
         <View style={s.headerPlaceholder}>
-          <TouchableOpacity
-            onPress={onBack ?? (() => switchView("welcome"))}
-            style={s.headerSpacer}
-            hitSlop={8}
-          >
+          <TouchableOpacity onPress={() => switchView("login")} style={s.headerSpacer} hitSlop={8}>
             <Text style={s.backBtnText}>{t.back_btn}</Text>
           </TouchableOpacity>
           <View style={s.headerMenuSlot}>
@@ -499,124 +427,193 @@ export default function AuthScreen({ initialView = "welcome", onBack }: AuthScre
           </View>
         </View>
 
-        <ScrollView contentContainerStyle={s.formContent} keyboardShouldPersistTaps="handled">
+        <KeyboardAwareScrollView
+          bottomOffset={24}
+          contentContainerStyle={s.formContent}
+          keyboardShouldPersistTaps="handled"
+        >
           <Text style={s.formTitle}>{t.brand_title}</Text>
-          <Text style={s.formHeadline}>{isReg ? t.headline_register : t.headline_login}</Text>
+          <Text style={s.formHeadline}>{t.forgot_headline}</Text>
 
-          <View style={s.tabRow}>
-            <TouchableOpacity style={s.tabBtn} onPress={() => switchView("login")}>
-              <Text style={[s.tabBtnText, !isReg && s.tabBtnTextActive]}>{t.tab_login}</Text>
-              {!isReg && <View style={s.tabUnderline} />}
-            </TouchableOpacity>
-            <TouchableOpacity style={s.tabBtn} onPress={() => switchView("register")}>
-              <Text style={[s.tabBtnText, isReg && s.tabBtnTextActive]}>{t.tab_register}</Text>
-              {isReg && <View style={s.tabUnderline} />}
-            </TouchableOpacity>
-          </View>
+          {forgotSuccess ? (
+            <>
+              <Text style={s.successText}>{t.forgot_success}</Text>
+              <TouchableOpacity onPress={() => switchView("login")}>
+                <Text style={s.link}>{t.back_to_login}</Text>
+              </TouchableOpacity>
+            </>
+          ) : (
+            <>
+              <Text style={s.hintText}>{t.forgot_hint}</Text>
 
-          {error && <Text style={s.errorText}>{error}</Text>}
+              {error && <Text style={s.errorText}>{error}</Text>}
 
+              <View style={s.fieldGroup}>
+                <Text style={s.fieldLabel}>E-Mail</Text>
+                <AnimatedTextInput
+                  style={[s.input, INPUT_FOCUS_TRANSITION]}
+                  placeholder="deine@email.de"
+                  placeholderTextColor="rgba(24, 23, 22, 0.5)"
+                  value={email}
+                  onChangeText={setEmail}
+                  autoCapitalize="none"
+                  keyboardType="email-address"
+                  autoComplete="email"
+                />
+              </View>
+
+              <TouchableOpacity
+                style={[s.button, isLoading && s.buttonDisabled]}
+                onPress={handleForgotPassword}
+                disabled={isLoading}
+              >
+                {isLoading ? (
+                  <ActivityIndicator color="#fc6c14" />
+                ) : (
+                  <Text style={s.buttonText}>{t.forgot_btn}</Text>
+                )}
+              </TouchableOpacity>
+            </>
+          )}
+        </KeyboardAwareScrollView>
+      </SafeAreaView>
+    );
+  }
+
+  const isReg = view === "register";
+  return (
+    <SafeAreaView style={s.container} edges={["top", "left", "right"]}>
+      <View style={s.headerPlaceholder}>
+        <TouchableOpacity
+          onPress={onBack ?? (() => switchView("welcome"))}
+          style={s.headerSpacer}
+          hitSlop={8}
+        >
+          <Text style={s.backBtnText}>{t.back_btn}</Text>
+        </TouchableOpacity>
+        <View style={s.headerMenuSlot}>
+          <MenuButton />
+        </View>
+      </View>
+
+      <KeyboardAwareScrollView
+        bottomOffset={24}
+        contentContainerStyle={s.formContent}
+        keyboardShouldPersistTaps="handled"
+      >
+        <Text style={s.formTitle}>{t.brand_title}</Text>
+        <Text style={s.formHeadline}>{isReg ? t.headline_register : t.headline_login}</Text>
+
+        <View style={s.tabRow}>
+          <TouchableOpacity style={s.tabBtn} onPress={() => switchView("login")}>
+            <Text style={[s.tabBtnText, !isReg && s.tabBtnTextActive]}>{t.tab_login}</Text>
+            {!isReg && <View style={s.tabUnderline} />}
+          </TouchableOpacity>
+          <TouchableOpacity style={s.tabBtn} onPress={() => switchView("register")}>
+            <Text style={[s.tabBtnText, isReg && s.tabBtnTextActive]}>{t.tab_register}</Text>
+            {isReg && <View style={s.tabUnderline} />}
+          </TouchableOpacity>
+        </View>
+
+        {error && <Text style={s.errorText}>{error}</Text>}
+
+        <View style={s.fieldGroup}>
+          <Text style={s.fieldLabel}>E-Mail</Text>
+          <AnimatedTextInput
+            style={[s.input, INPUT_FOCUS_TRANSITION]}
+            placeholder="deine@email.de"
+            placeholderTextColor="rgba(24, 23, 22, 0.5)"
+            value={email}
+            onChangeText={setEmail}
+            autoCapitalize="none"
+            keyboardType="email-address"
+            autoComplete="email"
+          />
+        </View>
+
+        <View style={s.fieldGroup}>
+          <Text style={s.fieldLabel}>Passwort</Text>
+          <PasswordInput
+            style={s.input}
+            placeholder="min. 8 Zeichen"
+            placeholderTextColor="rgba(24, 23, 22, 0.5)"
+            value={password}
+            onChangeText={setPassword}
+            autoComplete={isReg ? "new-password" : "password"}
+          />
+          {isReg && <Text style={s.fieldHint}>{t.password_hint}</Text>}
+        </View>
+
+        {isReg && (
           <View style={s.fieldGroup}>
-            <Text style={s.fieldLabel}>E-Mail</Text>
-            <AnimatedTextInput
-              style={[s.input, INPUT_FOCUS_TRANSITION]}
-              placeholder="deine@email.de"
-              placeholderTextColor="rgba(24, 23, 22, 0.5)"
-              value={email}
-              onChangeText={setEmail}
-              autoCapitalize="none"
-              keyboardType="email-address"
-              autoComplete="email"
-            />
-          </View>
-
-          <View style={s.fieldGroup}>
-            <Text style={s.fieldLabel}>Passwort</Text>
+            <Text style={s.fieldLabel}>Passwort wiederholen</Text>
             <PasswordInput
               style={s.input}
-              placeholder="min. 8 Zeichen"
+              placeholder="Passwort bestätigen"
               placeholderTextColor="rgba(24, 23, 22, 0.5)"
-              value={password}
-              onChangeText={setPassword}
-              autoComplete={isReg ? "new-password" : "password"}
+              value={confirmPassword}
+              onChangeText={setConfirmPassword}
+              autoComplete="new-password"
             />
-            {isReg && <Text style={s.fieldHint}>{t.password_hint}</Text>}
           </View>
+        )}
 
-          {isReg && (
-            <View style={s.fieldGroup}>
-              <Text style={s.fieldLabel}>Passwort wiederholen</Text>
-              <PasswordInput
-                style={s.input}
-                placeholder="Passwort bestätigen"
-                placeholderTextColor="rgba(24, 23, 22, 0.5)"
-                value={confirmPassword}
-                onChangeText={setConfirmPassword}
-                autoComplete="new-password"
-              />
-            </View>
-          )}
-
-          {isReg && (
-            <TouchableOpacity
-              style={s.consentRow}
-              onPress={() => setConsentAccepted((v) => !v)}
-              activeOpacity={0.7}
-            >
-              <View style={[s.checkbox, consentAccepted && s.checkboxChecked]}>
-                {consentAccepted && <Text style={s.checkmark}>✓</Text>}
-              </View>
-              <Text style={s.consentText}>
-                {t.consent_prefix}{" "}
-                <Text style={s.consentLink} onPress={() => router.navigate("/(drawer)/agb")}>
-                  {t.consent_terms_link}
-                </Text>{" "}
-                {t.consent_middle}{" "}
-                <Text
-                  style={s.consentLink}
-                  onPress={() => router.navigate("/(drawer)/datenschutz")}
-                >
-                  {t.consent_privacy_link}
-                </Text>{" "}
-                {t.consent_suffix}
-              </Text>
-            </TouchableOpacity>
-          )}
-
+        {isReg && (
           <TouchableOpacity
-            style={[s.button, isLoading && s.buttonDisabled]}
-            onPress={isReg ? handleRegister : handleLogin}
-            disabled={isLoading}
+            style={s.consentRow}
+            onPress={() => setConsentAccepted((v) => !v)}
+            activeOpacity={0.7}
           >
-            {isLoading ? (
-              <ActivityIndicator color="#fc6c14" />
-            ) : (
-              <Text style={s.buttonText}>{isReg ? t.btn_register : t.btn_login}</Text>
-            )}
-          </TouchableOpacity>
-
-          {!isReg && (
-            <TouchableOpacity onPress={() => switchView("forgot")} hitSlop={8}>
-              <Text style={s.forgotLink}>{t.forgot_link}</Text>
-            </TouchableOpacity>
-          )}
-
-          <Text style={s.partnerInfo}>
-            {t.partner_info}{" "}
-            <Text
-              style={s.partnerLink}
-              onPress={() =>
-                openExternalUrl(
-                  "https://www.fairfuehrer.guide/partner-werden",
-                  "Die Seite ist derzeit nicht erreichbar. Besuchen Sie fairfuehrer.guide/partner-werden.",
-                )
-              }
-            >
-              {t.partner_link}
+            <View style={[s.checkbox, consentAccepted && s.checkboxChecked]}>
+              {consentAccepted && <Text style={s.checkmark}>✓</Text>}
+            </View>
+            <Text style={s.consentText}>
+              {t.consent_prefix}{" "}
+              <Text style={s.consentLink} onPress={() => router.navigate("/(drawer)/agb")}>
+                {t.consent_terms_link}
+              </Text>{" "}
+              {t.consent_middle}{" "}
+              <Text style={s.consentLink} onPress={() => router.navigate("/(drawer)/datenschutz")}>
+                {t.consent_privacy_link}
+              </Text>{" "}
+              {t.consent_suffix}
             </Text>
+          </TouchableOpacity>
+        )}
+
+        <TouchableOpacity
+          style={[s.button, isLoading && s.buttonDisabled]}
+          onPress={isReg ? handleRegister : handleLogin}
+          disabled={isLoading}
+        >
+          {isLoading ? (
+            <ActivityIndicator color="#fc6c14" />
+          ) : (
+            <Text style={s.buttonText}>{isReg ? t.btn_register : t.btn_login}</Text>
+          )}
+        </TouchableOpacity>
+
+        {!isReg && (
+          <TouchableOpacity onPress={() => switchView("forgot")} hitSlop={8}>
+            <Text style={s.forgotLink}>{t.forgot_link}</Text>
+          </TouchableOpacity>
+        )}
+
+        <Text style={s.partnerInfo}>
+          {t.partner_info}{" "}
+          <Text
+            style={s.partnerLink}
+            onPress={() =>
+              openExternalUrl(
+                "https://www.fairfuehrer.guide/partner-werden",
+                "Die Seite ist derzeit nicht erreichbar. Besuchen Sie fairfuehrer.guide/partner-werden.",
+              )
+            }
+          >
+            {t.partner_link}
           </Text>
-        </ScrollView>
-      </KeyboardAvoidingView>
+        </Text>
+      </KeyboardAwareScrollView>
     </SafeAreaView>
   );
 }

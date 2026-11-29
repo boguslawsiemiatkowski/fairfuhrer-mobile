@@ -9,7 +9,7 @@ import {
   Alert,
 } from "react-native";
 import * as Linking from "expo-linking";
-import { SafeAreaView } from "react-native-safe-area-context";
+import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 import Mapbox, {
   Camera,
   MapView,
@@ -23,6 +23,7 @@ import Mapbox, {
 } from "@rnmapbox/maps";
 import type { ComponentRef } from "react";
 import { useRouter, useFocusEffect, useIsFocused } from "expo-router";
+import { KeyboardStickyView } from "react-native-keyboard-controller";
 import * as Location from "expo-location";
 import * as Haptics from "expo-haptics";
 import * as Sentry from "@sentry/react-native";
@@ -30,6 +31,12 @@ import { useTabGpsCenter } from "@/hooks/useTabGpsCenter";
 import { withPositionTimeout, locationErrorLevel } from "@/lib/location";
 import { usePlacesStore } from "@/stores/placesStore";
 import { useRouteStore } from "@/stores/routeStore";
+import {
+  usePlaylistStore,
+  selectCurrentPlace,
+  selectIsPlaylistActive,
+} from "@/stores/playlistStore";
+import { MINI_PLAYER_HEIGHT } from "@/components/MiniPlayer";
 import { useAuth } from "@/context/AuthContext";
 import type { DirectusOrte } from "@/types";
 import HomeHeader from "@/components/HomeHeader";
@@ -124,11 +131,127 @@ const MapPinImages = React.memo(function MapPinImages() {
   );
 });
 
+// Izolowany komponent dla LocationPuck — dzięki temu zmiana fokusu zakładki (useIsFocused)
+// przerenderowuje wyłącznie ten lekki węzeł, a nie cały KarteScreen z MapView i ShapeSource.
+const FocusedLocationPuck = React.memo(function FocusedLocationPuck() {
+  const isFocused = useIsFocused();
+  return (
+    <LocationPuck puckBearingEnabled puckBearing="heading" pulsing="default" visible={isFocused} />
+  );
+});
+
+// Izolowany kontroler efektów kamery zależnych od fokusu zakładki (focusTarget oraz fitBounds).
+// Zachowuje 1:1 oryginalną logikę useEffect(isFocused), nie powodując re-renderu całego KarteScreen.
+const MapCameraFocusEffects = React.memo(function MapCameraFocusEffects({
+  isMapReady,
+  cameraRef,
+  hasExplicitCameraTargetRef,
+  gpsAppliedRef,
+}: {
+  isMapReady: boolean;
+  cameraRef: React.RefObject<Camera | null>;
+  hasExplicitCameraTargetRef: React.MutableRefObject<boolean>;
+  gpsAppliedRef: React.MutableRefObject<boolean>;
+}) {
+  const isFocused = useIsFocused();
+  const focusTarget = useRouteStore((s) => s.focusTarget);
+  const clearFocusTarget = useRouteStore((s) => s.clearFocusTarget);
+  const routeOrigin = useRouteStore((s) => s.origin);
+  const routeDestination = useRouteStore((s) => s.destination);
+  const routeResult = useRouteStore((s) => s.routeResult);
+  const fitBoundsTrigger = useRouteStore((s) => s.fitBoundsTrigger);
+
+  // Obsługa wycentrowania kamery na wybranym pinie („Pin auf der FairFührer-Karte öffnen”).
+  useEffect(() => {
+    if (!focusTarget || !isFocused || !isMapReady) return;
+    hasExplicitCameraTargetRef.current = true;
+    gpsAppliedRef.current = true;
+
+    const targetCoords = focusTarget.coords;
+    const targetZoom = focusTarget.zoomLevel;
+
+    cameraRef.current?.setCamera({
+      centerCoordinate: targetCoords,
+      zoomLevel: targetZoom,
+      animationMode: "flyTo",
+      animationDuration: 650,
+    });
+
+    const timer = setTimeout(() => {
+      cameraRef.current?.setCamera({
+        centerCoordinate: targetCoords,
+        zoomLevel: targetZoom,
+        animationMode: "flyTo",
+        animationDuration: 650,
+      });
+      clearFocusTarget();
+    }, 90);
+
+    return () => clearTimeout(timer);
+  }, [
+    focusTarget,
+    isFocused,
+    isMapReady,
+    clearFocusTarget,
+    cameraRef,
+    hasExplicitCameraTargetRef,
+    gpsAppliedRef,
+  ]);
+
+  // Dopasowanie kamery (fitBounds) do wyznaczonej trasy Mapbox
+  useEffect(() => {
+    if (!isFocused || !isMapReady) return;
+    if (!routeResult || !routeOrigin || !routeDestination?.location?.coordinates) return;
+    hasExplicitCameraTargetRef.current = true;
+    gpsAppliedRef.current = true;
+    const coords = routeResult.geometry.coordinates as [number, number][];
+    if (coords.length === 0) return;
+
+    let minLon = routeOrigin.coords[0];
+    let maxLon = routeOrigin.coords[0];
+    let minLat = routeOrigin.coords[1];
+    let maxLat = routeOrigin.coords[1];
+
+    const extend = (pt: [number, number]) => {
+      if (pt[0] < minLon) minLon = pt[0];
+      if (pt[0] > maxLon) maxLon = pt[0];
+      if (pt[1] < minLat) minLat = pt[1];
+      if (pt[1] > maxLat) maxLat = pt[1];
+    };
+
+    extend(routeDestination.location.coordinates);
+    for (const c of coords) {
+      extend(c);
+    }
+
+    const ne: [number, number] = [maxLon, maxLat];
+    const sw: [number, number] = [minLon, minLat];
+    cameraRef.current?.fitBounds(ne, sw, [140, 48, 160, 48], 750);
+
+    const timer = setTimeout(() => {
+      cameraRef.current?.fitBounds(ne, sw, [140, 48, 160, 48], 750);
+    }, 90);
+
+    return () => clearTimeout(timer);
+  }, [
+    isFocused,
+    isMapReady,
+    routeResult,
+    routeOrigin,
+    routeDestination,
+    fitBoundsTrigger,
+    cameraRef,
+    hasExplicitCameraTargetRef,
+    gpsAppliedRef,
+  ]);
+
+  return null;
+});
+
 // ─── Main Screen ─────────────────────────────────────────────────────────────
 
 export default function KarteScreen() {
   const router = useRouter();
-  const isFocused = useIsFocused();
   const searchRef = useRef<SearchSectionHandle>(null);
 
   const allCategories = usePlacesStore((s) => s.categories);
@@ -147,14 +270,10 @@ export default function KarteScreen() {
 
   // Stan wbudowanego Routenplanera (Mapbox)
   const routeOrigin = useRouteStore((s) => s.origin);
-  const routeDestination = useRouteStore((s) => s.destination);
   const routeResult = useRouteStore((s) => s.routeResult);
   const routeStatus = useRouteStore((s) => s.status);
-  const focusTarget = useRouteStore((s) => s.focusTarget);
   const selectedPlaceId = useRouteStore((s) => s.selectedPlaceId);
   const setSelectedPlaceId = useRouteStore((s) => s.setSelectedPlaceId);
-  const fitBoundsTrigger = useRouteStore((s) => s.fitBoundsTrigger);
-  const clearFocusTarget = useRouteStore((s) => s.clearFocusTarget);
   const pickOriginOnMap = useRouteStore((s) => s.pickOriginOnMap);
   const cancelPickingOnMap = useRouteStore((s) => s.cancelPickingOnMap);
 
@@ -162,6 +281,13 @@ export default function KarteScreen() {
   const [bottomSectionHeight, setBottomSectionHeight] = useState(0);
   const [isLocatingUser, setIsLocatingUser] = useState(false);
   const [isMapReady, setIsMapReady] = useState(false);
+  const insets = useSafeAreaInsets();
+  const tabBarHeight = 60 + Math.max(insets.bottom, 16);
+  const isPlaylistActive = usePlaylistStore(selectIsPlaylistActive);
+  const currentPlaylistPlace = usePlaylistStore(selectCurrentPlace);
+  const miniPlayerOffset =
+    isPlaylistActive && currentPlaylistPlace !== null ? MINI_PLAYER_HEIGHT : 0;
+  const stickyOpenedOffset = tabBarHeight + miniPlayerOffset;
   const {
     center: cameraCenter,
     zoom: cameraZoom,
@@ -214,41 +340,6 @@ export default function KarteScreen() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // Obsługa wycentrowania kamery na wybranym pinie („Pin auf der FairFührer-Karte öffnen”).
-  // Czekamy, aż zakładka Karte będzie aktywna (isFocused) i styl Mapboxa gotowy (isMapReady),
-  // aby wywołanie setCamera nie zostało odrzucone, gdy użytkownik kliknął przycisk
-  // będąc jeszcze w modalu audiopinu otwartym z zakładki Liste (gdy zakładka Karte
-  // była odłączona od okna Androida przez react-native-screens).
-  useEffect(() => {
-    if (!focusTarget || !isFocused || !isMapReady) return;
-    hasExplicitCameraTargetRef.current = true;
-    gpsAppliedRef.current = true;
-
-    const targetCoords = focusTarget.coords;
-    const targetZoom = focusTarget.zoomLevel;
-
-    cameraRef.current?.setCamera({
-      centerCoordinate: targetCoords,
-      zoomLevel: targetZoom,
-      animationMode: "flyTo",
-      animationDuration: 650,
-    });
-
-    // Powtórz po krótkiej klatce (90 ms), gdy RNMBXMapView zakończy afterAttachFromLooper
-    // po ponownym podłączeniu zakładki Karte do okna natywnego.
-    const timer = setTimeout(() => {
-      cameraRef.current?.setCamera({
-        centerCoordinate: targetCoords,
-        zoomLevel: targetZoom,
-        animationMode: "flyTo",
-        animationDuration: 650,
-      });
-      clearFocusTarget();
-    }, 90);
-
-    return () => clearTimeout(timer);
-  }, [focusTarget, isFocused, isMapReady, clearFocusTarget]);
-
   useEffect(() => {
     if (cameraCenter[0] === 10.0 && cameraCenter[1] === 51.0) return; // Default
     // Zawsze zapisujemy współrzędne GPS użytkownika w userLocationRef, aby przycisk
@@ -271,43 +362,6 @@ export default function KarteScreen() {
       animationDuration: 800,
     });
   }, [cameraCenter, cameraZoom, isMapReady]);
-
-  // Dopasowanie kamery (fitBounds) do wyznaczonej trasy Mapbox
-  useEffect(() => {
-    if (!isFocused || !isMapReady) return;
-    if (!routeResult || !routeOrigin || !routeDestination?.location?.coordinates) return;
-    hasExplicitCameraTargetRef.current = true;
-    gpsAppliedRef.current = true;
-    const coords = routeResult.geometry.coordinates as [number, number][];
-    if (coords.length === 0) return;
-
-    let minLon = routeOrigin.coords[0];
-    let maxLon = routeOrigin.coords[0];
-    let minLat = routeOrigin.coords[1];
-    let maxLat = routeOrigin.coords[1];
-
-    const extend = (pt: [number, number]) => {
-      if (pt[0] < minLon) minLon = pt[0];
-      if (pt[0] > maxLon) maxLon = pt[0];
-      if (pt[1] < minLat) minLat = pt[1];
-      if (pt[1] > maxLat) maxLat = pt[1];
-    };
-
-    extend(routeDestination.location.coordinates);
-    for (const c of coords) {
-      extend(c);
-    }
-
-    const ne: [number, number] = [maxLon, maxLat];
-    const sw: [number, number] = [minLon, minLat];
-    cameraRef.current?.fitBounds(ne, sw, [140, 48, 160, 48], 750);
-
-    const timer = setTimeout(() => {
-      cameraRef.current?.fitBounds(ne, sw, [140, 48, 160, 48], 750);
-    }, 90);
-
-    return () => clearTimeout(timer);
-  }, [isFocused, isMapReady, routeResult, routeOrigin, routeDestination, fitBoundsTrigger]);
 
   // GeoJSON dla linii trasy oraz punktu startowego (START)
   const routeGeoJSON = useMemo<GeoJSON.FeatureCollection>(() => {
@@ -682,20 +736,19 @@ export default function KarteScreen() {
 
             {/* Natywny LocationPuck (GPU) montujemy dopiero po potwierdzeniu uprawnień
                 lokalizacji (hasLocationPermission) i nie odmontowujemy go przy utracie
-                fokusu zakładki — zamiast tego sterujemy jego widocznością przez `visible={isFocused}`.
-                Zapobiega to wyścigom `RNMBXNativeUserLocation` na Androidzie przy pierwszym
-                oknie uprawnień oraz przy przejściach Liste -> Audiopin -> Karte. */}
-            {hasLocationPermission && (
-              <LocationPuck
-                puckBearingEnabled
-                puckBearing="heading"
-                pulsing="default"
-                visible={isFocused}
-              />
-            )}
+                fokusu zakładki — zamiast tego sterujemy jego widocznością przez `visible={isFocused}`
+                w izolowanym komponencie FocusedLocationPuck. */}
+            {hasLocationPermission && <FocusedLocationPuck />}
           </MapView>
         )}
       </View>
+
+      <MapCameraFocusEffects
+        isMapReady={isMapReady}
+        cameraRef={cameraRef}
+        hasExplicitCameraTargetRef={hasExplicitCameraTargetRef}
+        gpsAppliedRef={gpsAppliedRef}
+      />
 
       {/* Przycisk powrotu do lokalizacji użytkownika (⊕). Priorytet:
           1. Gdy uprawnienie jest już przyznane: getLastKnownPositionAsync (0 ms odczyt z cache
@@ -821,7 +874,8 @@ export default function KarteScreen() {
       </TouchableOpacity>
 
       {/* Dolna sekcja — tylko wyszukiwarka */}
-      <View
+      <KeyboardStickyView
+        offset={{ closed: 0, opened: stickyOpenedOffset }}
         style={styles.bottomSection}
         onLayout={(e) => setBottomSectionHeight(e.nativeEvent.layout.height)}
       >
@@ -839,7 +893,7 @@ export default function KarteScreen() {
           onSelect={setSelectedCategoryId}
           isPro={isPro}
         />
-      </View>
+      </KeyboardStickyView>
 
       {/* Sugestie — absolute nad bottomSection, poza jego drzewem */}
     </SafeAreaView>

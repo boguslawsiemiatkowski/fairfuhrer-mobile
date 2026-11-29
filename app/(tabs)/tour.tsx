@@ -188,95 +188,93 @@ export default function TourScreen() {
     [playablePlaces, startPlaylist, router],
   );
 
-  if (status === "loading" || status === "idle") {
-    return (
-      <SafeAreaView style={s.center} edges={["top", "left", "right"]}>
-        <ActivityIndicator size="large" color="#fc6c14" />
-      </SafeAreaView>
-    );
-  }
-
   return (
     <SafeAreaView style={s.container} edges={["top", "left", "right"]}>
       {/* Logo + Burger wie auf Liste und Karte — außerhalb der ScrollView,
           damit die Kopfzeile beim Scrollen stehen bleibt und das Menü auf
           allen Tabs an derselben Stelle sitzt. */}
       <HomeHeader einstellungen={einstellungen} />
-      <ScrollView ref={scrollRef} contentContainerStyle={s.scroll}>
-        <View style={s.header}>
-          <Text style={s.headerTitle}>Tour</Text>
-          <Text style={s.headerSubtitle}>Alle Audios in einer Playlist abspielen</Text>
+      {status === "loading" || status === "idle" ? (
+        <View style={s.center}>
+          <ActivityIndicator size="large" color="#fc6c14" />
         </View>
+      ) : (
+        <ScrollView ref={scrollRef} contentContainerStyle={s.scroll}>
+          <View style={s.header}>
+            <Text style={s.headerTitle}>Tour</Text>
+            <Text style={s.headerSubtitle}>Alle Audios in einer Playlist abspielen</Text>
+          </View>
 
-        {/* ── Sekcja: Nach Umgebung (GPS) ── */}
-        <View style={s.section}>
-          <Text style={s.sectionTitle}>Nach Umgebung</Text>
-          <TouchableOpacity
-            style={s.umgebungCard}
-            onPress={startUmgebung}
-            disabled={umgebungLoading}
-            activeOpacity={0.85}
-          >
-            <View style={s.umgebungText}>
-              <Text style={s.umgebungTitle}>Meine Umgebung</Text>
-              <Text style={s.umgebungHint}>Alle Pins ab deinem Standort</Text>
+          {/* ── Sekcja: Nach Umgebung (GPS) ── */}
+          <View style={s.section}>
+            <Text style={s.sectionTitle}>Nach Umgebung</Text>
+            <TouchableOpacity
+              style={s.umgebungCard}
+              onPress={startUmgebung}
+              disabled={umgebungLoading}
+              activeOpacity={0.85}
+            >
+              <View style={s.umgebungText}>
+                <Text style={s.umgebungTitle}>Meine Umgebung</Text>
+                <Text style={s.umgebungHint}>Alle Pins ab deinem Standort</Text>
+              </View>
+              {umgebungLoading ? <ActivityIndicator color="#fff" /> : <PlayIcon size={40} />}
+            </TouchableOpacity>
+          </View>
+
+          {/* ── Sekcja: Nach Stadt (sort desc by count) ── */}
+          {cityStats.length > 0 && (
+            <View style={s.section}>
+              <Text style={s.sectionTitle}>Nach Stadt</Text>
+              {cityStats.map(({ stadt, count }) => (
+                <TouchableOpacity
+                  key={stadt}
+                  style={s.row}
+                  onPress={() => startStadt(stadt)}
+                  activeOpacity={0.7}
+                >
+                  <View style={s.rowText}>
+                    <Text style={s.rowTitle}>{stadt}</Text>
+                    <Text style={s.rowSubtitle}>
+                      {count} {count === 1 ? "Pin" : "Pins"}
+                    </Text>
+                  </View>
+                  <PlayIcon size={30} />
+                </TouchableOpacity>
+              ))}
             </View>
-            {umgebungLoading ? <ActivityIndicator color="#fff" /> : <PlayIcon size={40} />}
-          </TouchableOpacity>
-        </View>
+          )}
 
-        {/* ── Sekcja: Nach Stadt (sort desc by count) ── */}
-        {cityStats.length > 0 && (
-          <View style={s.section}>
-            <Text style={s.sectionTitle}>Nach Stadt</Text>
-            {cityStats.map(({ stadt, count }) => (
-              <TouchableOpacity
-                key={stadt}
-                style={s.row}
-                onPress={() => startStadt(stadt)}
-                activeOpacity={0.7}
-              >
-                <View style={s.rowText}>
-                  <Text style={s.rowTitle}>{stadt}</Text>
-                  <Text style={s.rowSubtitle}>
-                    {count} {count === 1 ? "Pin" : "Pins"}
-                  </Text>
-                </View>
-                <PlayIcon size={30} />
-              </TouchableOpacity>
-            ))}
-          </View>
-        )}
-
-        {/* ── Sekcja: Nach Kategorie ── */}
-        {categoryStats.length > 0 && (
-          <View style={s.section}>
-            <Text style={s.sectionTitle}>Nach Kategorie</Text>
-            {categoryStats.map(({ cat, count }) => (
-              <TouchableOpacity
-                key={cat.id}
-                style={s.row}
-                onPress={() => startKategorie(cat.id, cat.Name)}
-                activeOpacity={0.7}
-              >
-                <CategoryIcon
-                  categoryId={cat.id}
-                  color={categoryColorFor(cat)}
-                  strokeColor="#fff"
-                  size={34}
-                />
-                <View style={s.rowText}>
-                  <Text style={s.rowTitle}>{cat.Name}</Text>
-                  <Text style={s.rowSubtitle}>
-                    {count} {count === 1 ? "Pin" : "Pins"}
-                  </Text>
-                </View>
-                <PlayIcon size={30} />
-              </TouchableOpacity>
-            ))}
-          </View>
-        )}
-      </ScrollView>
+          {/* ── Sekcja: Nach Kategorie ── */}
+          {categoryStats.length > 0 && (
+            <View style={s.section}>
+              <Text style={s.sectionTitle}>Nach Kategorie</Text>
+              {categoryStats.map(({ cat, count }) => (
+                <TouchableOpacity
+                  key={cat.id}
+                  style={s.row}
+                  onPress={() => startKategorie(cat.id, cat.Name)}
+                  activeOpacity={0.7}
+                >
+                  <CategoryIcon
+                    categoryId={cat.id}
+                    color={categoryColorFor(cat)}
+                    strokeColor="#fff"
+                    size={34}
+                  />
+                  <View style={s.rowText}>
+                    <Text style={s.rowTitle}>{cat.Name}</Text>
+                    <Text style={s.rowSubtitle}>
+                      {count} {count === 1 ? "Pin" : "Pins"}
+                    </Text>
+                  </View>
+                  <PlayIcon size={30} />
+                </TouchableOpacity>
+              ))}
+            </View>
+          )}
+        </ScrollView>
+      )}
     </SafeAreaView>
   );
 }

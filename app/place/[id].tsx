@@ -3,13 +3,13 @@ import {
   View,
   Text,
   TouchableOpacity,
-  ScrollView,
   StyleSheet,
   Dimensions,
   useWindowDimensions,
   BackHandler,
   ActivityIndicator,
 } from "react-native";
+import { KeyboardAwareScrollView } from "react-native-keyboard-controller";
 import { StatusBar } from "expo-status-bar";
 import * as Sentry from "@sentry/react-native";
 import Animated, {
@@ -650,8 +650,9 @@ export default function PlaceScreen() {
       </TouchableOpacity>
 
       {/* ── ScrollView (cała strona przewija się spójnie jak na Webie; key={place.id} resetuje scroll przy przejściu do innego pinu) ── */}
-      <ScrollView
+      <KeyboardAwareScrollView
         key={place.id}
+        bottomOffset={24}
         style={styles.scroll}
         contentContainerStyle={{ paddingBottom: insets.bottom + 36 }}
         showsVerticalScrollIndicator={false}
@@ -924,7 +925,7 @@ export default function PlaceScreen() {
             </View>
           )}
         </View>
-      </ScrollView>
+      </KeyboardAwareScrollView>
 
       {/* ── Pełnoekranowa przeglądarka zdjęć ── */}
       {galleryIndex !== null && allLightboxImages.length > 0 && (

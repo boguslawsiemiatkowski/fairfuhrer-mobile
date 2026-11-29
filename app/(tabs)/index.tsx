@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo, useCallback, useRef } from "react";
+import { useState, useMemo, useCallback, useRef } from "react";
 import {
   View,
   Text,
@@ -10,12 +10,18 @@ import {
   useWindowDimensions,
 } from "react-native";
 import * as Linking from "expo-linking";
-import { SafeAreaView } from "react-native-safe-area-context";
+import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 import { useRouter, useFocusEffect, useScrollToTop } from "expo-router";
+import { KeyboardStickyView } from "react-native-keyboard-controller";
 import Svg, { Polygon, Circle } from "react-native-svg";
 import { usePlacesStore } from "@/stores/placesStore";
 import { useAuth } from "@/context/AuthContext";
-import { usePlaylistStore } from "@/stores/playlistStore";
+import {
+  usePlaylistStore,
+  selectCurrentPlace,
+  selectIsPlaylistActive,
+} from "@/stores/playlistStore";
+import { MINI_PLAYER_HEIGHT } from "@/components/MiniPlayer";
 import { getAudioUrl } from "@/lib/mediaUrls";
 import HomeHeader from "@/components/HomeHeader";
 import { PinCard } from "@/components/PinCard";
@@ -53,7 +59,6 @@ export default function ListeScreen() {
     status,
     error,
     isOffline,
-    fetchAll,
     getAllPlacesWithLocked,
   } = usePlacesStore();
   const { isPro } = useAuth();
@@ -135,11 +140,18 @@ export default function ListeScreen() {
   // Tapnięcie w aktywną zakładkę Liste na dolnym pasku przewija poziomą karuzelę kart do początku
   useScrollToTop(flatListRef);
   const [bottomSectionHeight, setBottomSectionHeight] = useState(0);
-
-  // Fetch danych przy pierwszym montowaniu.
-  useEffect(() => {
-    fetchAll(isPro);
-  }, [fetchAll, isPro]);
+  const insets = useSafeAreaInsets();
+  const tabBarHeight = 60 + Math.max(insets.bottom, 16);
+  const isPlaylistActive = usePlaylistStore(selectIsPlaylistActive);
+  const currentPlaylistPlace = usePlaylistStore(selectCurrentPlace);
+  const miniPlayerOffset =
+    isPlaylistActive && currentPlaylistPlace !== null ? MINI_PLAYER_HEIGHT : 0;
+  // W stanie spoczynku bottomSection leży już nad paskiem zakładek (i ewentualnym MiniPlayerem)
+  // wewnątrz układu flex zakładki. Gdy klawiatura się otwiera, KeyboardStickyView przesuwa widok
+  // o pełną wysokość klawiatury liczoną od dolnej krawędzi ekranu, więc odejmujemy wysokość
+  // paska zakładek + MiniPlayera, aby dolny pasek przykleił się dokładnie do górnej krawędzi
+  // klawiatury (bez zbędnej przerwy nad klawiaturą).
+  const stickyOpenedOffset = tabBarHeight + miniPlayerOffset;
 
   // Automatyczne chowanie otwartej listy sugestii wyszukiwarki przy opuszczeniu zakładki Liste
   useFocusEffect(
@@ -455,7 +467,8 @@ export default function ListeScreen() {
       </View>
 
       {/* Dolna sekcja — wyszukiwarka + kategorie */}
-      <View
+      <KeyboardStickyView
+        offset={{ closed: 0, opened: stickyOpenedOffset }}
         style={styles.bottomSection}
         onLayout={(e) => setBottomSectionHeight(e.nativeEvent.layout.height)}
       >
@@ -478,7 +491,7 @@ export default function ListeScreen() {
           }}
           isPro={isPro}
         />
-      </View>
+      </KeyboardStickyView>
     </SafeAreaView>
   );
 }

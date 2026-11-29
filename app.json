@@ -8,8 +8,10 @@
     "orientation": "default",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",
+    "backgroundColor": "#f8f8ff",
     "ios": {
       "supportsTablet": true,
+      "appleTeamId": "9KDCST4WJ2",
       "bundleIdentifier": "com.fairfuehrer.app",
       "associatedDomains": ["applinks:www.fairfuehrer.guide"],
       "infoPlist": {
@@ -86,7 +88,6 @@
         }
       ],
       "expo-audio",
-      "expo-asset",
       "expo-secure-store",
       "expo-image-picker",
       "expo-web-browser",

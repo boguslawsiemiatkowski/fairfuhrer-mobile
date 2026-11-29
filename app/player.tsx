@@ -24,6 +24,7 @@ import {
 } from "@/stores/playlistStore";
 import { useSharedPlayer } from "@/context/PlayerContext";
 import { getMainImageUrl } from "@/lib/mediaUrls";
+import { resolveMediaUri } from "@/lib/mediaCache";
 
 const { width: SCREEN_W } = Dimensions.get("window");
 const COVER_SIZE = Math.min(SCREEN_W - 60, 320);
@@ -183,7 +184,7 @@ export default function PlayerScreen() {
     );
   }
 
-  const imageUrl = getMainImageUrl(currentPlace);
+  const imageUrl = resolveMediaUri(getMainImageUrl(currentPlace), "image");
 
   return (
     <View style={s.root}>

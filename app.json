@@ -87,7 +87,15 @@
           "locationWhenInUsePermission": "Fairführer verwendet deinen Standort, um Orte in deiner Nähe auf der Karte anzuzeigen und die Liste nachhaltiger Orte nach Entfernung zu sortieren (z. B. „in der Nähe von Lindau\"). Ohne Standortfreigabe funktioniert die App weiterhin – lediglich die Nähe-Sortierung ist deaktiviert."
         }
       ],
-      "expo-audio",
+      [
+        "expo-audio",
+        {
+          "microphonePermission": false,
+          "recordAudioAndroid": false,
+          "enableBackgroundPlayback": true,
+          "enableBackgroundRecording": false
+        }
+      ],
       "expo-secure-store",
       "expo-image-picker",
       "expo-web-browser",

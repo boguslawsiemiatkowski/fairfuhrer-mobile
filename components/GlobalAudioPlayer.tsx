@@ -1,7 +1,9 @@
-import { ReactNode, useEffect } from "react";
+import { ReactNode, useEffect, useRef } from "react";
+import { useEventListener } from "expo";
 import { useAudioPlayer, setAudioModeAsync } from "expo-audio";
 import { usePlaylistStore, selectCurrentPlace } from "@/stores/playlistStore";
 import { getAudioUrl, getMainImageUrl } from "@/lib/mediaUrls";
+import { resolveMediaUri } from "@/lib/mediaCache";
 import { PlayerProvider } from "@/context/PlayerContext";
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -26,8 +28,9 @@ export default function GlobalAudioPlayer({ children }: { children: ReactNode })
   const resetCounter = usePlaylistStore((s) => s.resetCounter);
   const next = usePlaylistStore((s) => s.next);
 
-  const audioUrl = currentPlace ? getAudioUrl(currentPlace) : null;
+  const audioUrl = currentPlace ? resolveMediaUri(getAudioUrl(currentPlace), "audio") : null;
   const player = useAudioPlayer(audioUrl);
+  const lockScreenActiveRef = useRef(false);
 
   // ── Audio mode: gra w cichym trybie (iOS) + background + doNotMix ──
   // interruptionMode: 'doNotMix' JEST WYMAGANE przez expo-audio żeby
@@ -43,23 +46,15 @@ export default function GlobalAudioPlayer({ children }: { children: ReactNode })
     });
   }, []);
 
-  // ── Auto-advance przez event listener (deterministyczny, nie hook) ──
-  useEffect(() => {
-    if (!player) return;
-
-    const subscription = player.addListener("playbackStatusUpdate", (status) => {
-      if (status.didJustFinish) {
-        // Ostatni pin gra do końca → status.didJustFinish=true → next() ustawi
-        // isPlaying=false (bo playlistStore.next widzi że nie ma następnego).
-        // Kolejne piny w środku playlisty → next() przesuwa currentIndex.
-        next();
-      }
-    });
-
-    return () => {
-      subscription?.remove();
-    };
-  }, [player, next]);
+  // ── Auto-advance przez oficjalny hook useEventListener z pakietu `expo` ──
+  useEventListener(player, "playbackStatusUpdate", (status) => {
+    if (status.didJustFinish) {
+      // Ostatni pin gra do końca → status.didJustFinish=true → next() ustawi
+      // isPlaying=false (bo playlistStore.next widzi że nie ma następnego).
+      // Kolejne piny w środku playlisty → next() przesuwa currentIndex.
+      next();
+    }
+  });
 
   // ── Sync play/pause: store → player ──
   useEffect(() => {
@@ -77,36 +72,50 @@ export default function GlobalAudioPlayer({ children }: { children: ReactNode })
   useEffect(() => {
     if (!player || resetCounter === 0) return;
     try {
-      player.seekTo(0);
+      void player.seekTo(0);
     } catch {
       // player może być jeszcze bez source — ignoruj
     }
   }, [resetCounter, player]);
 
-  // ── Lock-screen controls: aktywuj/aktualizuj metadata gdy pin się zmienia ──
+  // ── Lock-screen controls: aktywuj przy starcie playlisty, aktualizuj metadane
+  // przy zmianie utworu bez migania powiadomienia i wyczyść dopiero przy końcu playlisty ──
   useEffect(() => {
-    if (!player || !currentPlace) return;
+    if (!player) return;
 
-    const artworkUrl = getMainImageUrl(currentPlace) ?? undefined;
-
-    try {
-      player.setActiveForLockScreen(true, {
-        title: currentPlace.Name,
-        artist: currentPlace.Stadt || "Fairführer",
-        albumTitle: "Fairführer Audioguide",
-        artworkUrl,
-      });
-    } catch {
-      // Jeżeli metoda nie istnieje (starsza wersja) — po prostu pomiń.
+    if (!currentPlace) {
+      if (lockScreenActiveRef.current) {
+        lockScreenActiveRef.current = false;
+        try {
+          player.clearLockScreenControls();
+        } catch {
+          // ignoruj
+        }
+      }
+      return;
     }
 
-    return () => {
-      try {
-        player.clearLockScreenControls();
-      } catch {
-        // ignoruj
-      }
+    const artworkUrl = resolveMediaUri(getMainImageUrl(currentPlace), "image") ?? undefined;
+    const metadata = {
+      title: currentPlace.Name,
+      artist: currentPlace.Stadt || "Fairführer",
+      albumTitle: "Fairführer Audioguide",
+      artworkUrl,
     };
+
+    try {
+      if (!lockScreenActiveRef.current) {
+        player.setActiveForLockScreen(true, metadata, {
+          showSeekForward: true,
+          showSeekBackward: true,
+        });
+        lockScreenActiveRef.current = true;
+      } else {
+        player.updateLockScreenMetadata(metadata);
+      }
+    } catch {
+      // Jeżeli metoda nie istnieje — po prostu pomiń.
+    }
   }, [player, currentPlace]);
 
   return <PlayerProvider player={player}>{children}</PlayerProvider>;

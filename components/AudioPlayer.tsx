@@ -9,7 +9,7 @@ import {
 } from "react-native";
 import Svg, { Polygon, Rect, Path } from "react-native-svg";
 import * as Haptics from "expo-haptics";
-import { useAudioPlayer, useAudioPlayerStatus, setAudioModeAsync } from "expo-audio";
+import { useAudioPlayer, useAudioPlayerStatus } from "expo-audio";
 import { usePlaylistStore } from "@/stores/playlistStore";
 import Animated, {
   useSharedValue,
@@ -133,10 +133,11 @@ export function AudioPlayer({ src }: AudioPlayerProps) {
   const [readyToMountPlayer, setReadyToMountPlayer] = useState(false);
 
   useEffect(() => {
-    setAudioModeAsync({ playsInSilentMode: true });
     // Odrocz inicjalizację natywnego odtwarzacza i buforowanie strumienia MP3
     // do momentu, aż wątek będzie bezczynny po otwarciu modala (zgodnie z RN 0.83+
     // używamy requestIdleCallback zamiast przestarzałego InteractionManager).
+    // Globalny tryb sesji audio (playsInSilentMode + shouldPlayInBackground + doNotMix)
+    // jest już ustawiany raz w GlobalAudioPlayer przy starcie aplikacji.
     if (typeof requestIdleCallback === "function") {
       const id = requestIdleCallback(() => {
         setReadyToMountPlayer(true);

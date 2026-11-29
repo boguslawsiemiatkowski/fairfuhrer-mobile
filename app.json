@@ -17,6 +17,7 @@
       "infoPlist": {
         "CFBundleDisplayName": "Fairführer+",
         "ITSAppUsesNonExemptEncryption": false,
+        "RCTUseAssetCatalog": true,
         "UIBackgroundModes": ["audio"],
         "NSLocationWhenInUseUsageDescription": "Fairführer verwendet deinen Standort, um Orte in deiner Nähe auf der Karte anzuzeigen und die Liste nachhaltiger Orte nach Entfernung zu sortieren (z. B. „in der Nähe von Lindau\"). Ohne Standortfreigabe funktioniert die App weiterhin – lediglich die Nähe-Sortierung ist deaktiviert."
       }
@@ -116,7 +117,18 @@
           "organization": "siemiatkowski"
         }
       ],
-      "expo-build-properties",
+      [
+        "expo-build-properties",
+        {
+          "android": {
+            "enableMinifyInReleaseBuilds": true,
+            "enableShrinkResourcesInReleaseBuilds": true
+          },
+          "ios": {
+            "privacyManifestAggregationEnabled": true
+          }
+        }
+      ],
       "./plugins/withOptionalHardwareFeatures"
     ]
   }

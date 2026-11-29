@@ -240,6 +240,7 @@ export default function PlayerScreen() {
               {imageUrl ? (
                 <Image
                   source={{ uri: imageUrl }}
+                  recyclingKey={String(currentPlace.id)}
                   style={s.cover}
                   contentFit="cover"
                   transition={150}

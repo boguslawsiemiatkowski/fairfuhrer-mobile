@@ -10,7 +10,7 @@ import Animated, {
 } from "react-native-reanimated";
 import { scheduleOnRN } from "react-native-worklets";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import * as Haptics from "expo-haptics";
+import { triggerSelectionHaptic } from "@/lib/haptics";
 import { CategoryIcon, categoryColorFor } from "./CategoryIcon";
 // isSightsCategory wird hier nicht mehr gebraucht, seit der Hinweis zur
 // 50-%-Sperre entfallen ist. `isPro` bleibt als Prop bestehen: die
@@ -47,7 +47,7 @@ export function KategorieBar({
   const barColor = selectedCat ? categoryColorFor(selectedCat) : BAR_BG;
 
   const openMenu = useCallback(() => {
-    void Haptics.selectionAsync().catch(() => {});
+    triggerSelectionHaptic();
     slideAnim.set(0);
     setModalVisible(true);
   }, [slideAnim]);
@@ -72,7 +72,7 @@ export function KategorieBar({
   const closeMenu = useCallback(
     (id: number | null) => {
       if (id !== selectedId) {
-        void Haptics.selectionAsync().catch(() => {});
+        triggerSelectionHaptic();
       }
       slideAnim.set(
         withTiming(

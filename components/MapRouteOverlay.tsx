@@ -7,8 +7,8 @@ import {
   ActivityIndicator,
   StyleSheet,
 } from "react-native";
-import * as Haptics from "expo-haptics";
 import Animated, { FadeIn, FadeInUp, FadeOut, FadeOutUp } from "react-native-reanimated";
+import { triggerSelectionHaptic } from "@/lib/haptics";
 import {
   useRouteStore,
   formatDistance,
@@ -51,7 +51,7 @@ export function MapRouteOverlay() {
             <TouchableOpacity
               style={s.cancelBtn}
               onPress={() => {
-                void Haptics.selectionAsync().catch(() => {});
+                triggerSelectionHaptic();
                 cancelPickingOnMap();
               }}
             >
@@ -68,7 +68,7 @@ export function MapRouteOverlay() {
   }
 
   const handleProfileChange = (next: RouteProfile) => {
-    void Haptics.selectionAsync().catch(() => {});
+    triggerSelectionHaptic();
     void changeProfile(next);
   };
 
@@ -85,7 +85,7 @@ export function MapRouteOverlay() {
           <TouchableOpacity
             style={s.closeBtn}
             onPress={() => {
-              void Haptics.selectionAsync().catch(() => {});
+              triggerSelectionHaptic();
               setShowSteps(false);
               clearRoute();
             }}
@@ -148,7 +148,7 @@ export function MapRouteOverlay() {
             <TouchableOpacity
               style={s.actionBtn}
               onPress={() => {
-                void Haptics.selectionAsync().catch(() => {});
+                triggerSelectionHaptic();
                 triggerFitBounds();
               }}
               activeOpacity={0.8}
@@ -160,7 +160,7 @@ export function MapRouteOverlay() {
               <TouchableOpacity
                 style={[s.actionBtn, showSteps && s.actionBtnActive]}
                 onPress={() => {
-                  void Haptics.selectionAsync().catch(() => {});
+                  triggerSelectionHaptic();
                   setShowSteps((v) => !v);
                 }}
                 activeOpacity={0.8}

@@ -1,6 +1,6 @@
 import React, { useMemo } from "react";
 import { ScrollView, TouchableOpacity, Text, StyleSheet } from "react-native";
-import * as Haptics from "expo-haptics";
+import { triggerSelectionHaptic } from "@/lib/haptics";
 import type { DirectusOrte } from "@/types";
 
 export type Region = {
@@ -55,7 +55,7 @@ export function CityChips({
       <TouchableOpacity
         style={[styles.chip, !activeRegionName && styles.chipActive]}
         onPress={() => {
-          void Haptics.selectionAsync().catch(() => {});
+          triggerSelectionHaptic();
           onSelectRegion(null);
         }}
         activeOpacity={0.8}
@@ -72,7 +72,7 @@ export function CityChips({
             key={region.name}
             style={[styles.chip, isActive && styles.chipActive]}
             onPress={() => {
-              void Haptics.selectionAsync().catch(() => {});
+              triggerSelectionHaptic();
               onSelectRegion(isActive ? null : region);
             }}
             activeOpacity={0.8}

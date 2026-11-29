@@ -58,6 +58,7 @@ export const PinCard = memo(function PinCard({ placeId }: { placeId: number }) {
           {imageUrl ? (
             <Image
               source={{ uri: imageUrl }}
+              recyclingKey={String(placeId)}
               style={StyleSheet.absoluteFill}
               contentFit="cover"
               transition={150}

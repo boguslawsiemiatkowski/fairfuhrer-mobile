@@ -10,6 +10,7 @@ import {
   selectIsPlaylistActive,
 } from "@/stores/playlistStore";
 import { getMainImageUrl } from "@/lib/mediaUrls";
+import { resolveMediaUri } from "@/lib/mediaCache";
 
 // ─── Layout constants ───────────────────────────────────────────────────────
 // Musi być zsynchronizowane z app/(tabs)/_layout.tsx:
@@ -159,7 +160,7 @@ export default function MiniPlayer() {
   // MiniPlayer siedzi tuż nad tab-barem.
   const tabBarHeight = TAB_BAR_BASE_HEIGHT + Math.max(insets.bottom, TAB_BAR_MIN_BOTTOM_PADDING);
 
-  const imageUrl = getMainImageUrl(currentPlace);
+  const imageUrl = resolveMediaUri(getMainImageUrl(currentPlace), "image");
 
   return (
     <Animated.View
@@ -182,6 +183,7 @@ export default function MiniPlayer() {
         {imageUrl ? (
           <Image
             source={{ uri: imageUrl }}
+            recyclingKey={String(currentPlace.id)}
             style={styles.thumb}
             contentFit="cover"
             transition={120}

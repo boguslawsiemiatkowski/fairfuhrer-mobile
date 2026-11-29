@@ -8,8 +8,8 @@ import {
   LayoutChangeEvent,
 } from "react-native";
 import Svg, { Polygon, Rect, Path } from "react-native-svg";
-import * as Haptics from "expo-haptics";
 import { useAudioPlayer, useAudioPlayerStatus } from "expo-audio";
+import { triggerLightImpactHaptic, triggerSelectionHaptic } from "@/lib/haptics";
 import { usePlaylistStore } from "@/stores/playlistStore";
 import Animated, {
   useSharedValue,
@@ -214,17 +214,17 @@ function AudioPlayerMounted({ src }: AudioPlayerProps) {
   );
 
   const handleSkipBack = useCallback(() => {
-    void Haptics.selectionAsync().catch(() => {});
+    triggerSelectionHaptic();
     player.seekTo(Math.max(0, currentTime - 10));
   }, [player, currentTime]);
 
   const handleSkipForward = useCallback(() => {
-    void Haptics.selectionAsync().catch(() => {});
+    triggerSelectionHaptic();
     player.seekTo(Math.min(duration, currentTime + 10));
   }, [player, duration, currentTime]);
 
   const handleTogglePlay = useCallback(() => {
-    void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
+    triggerLightImpactHaptic();
     if (isPlaying) {
       player.pause();
     } else {
@@ -237,7 +237,7 @@ function AudioPlayerMounted({ src }: AudioPlayerProps) {
 
   const handleSetSpeed = useCallback(
     (speed: SpeedOption) => {
-      void Haptics.selectionAsync().catch(() => {});
+      triggerSelectionHaptic();
       setPlaybackSpeed(speed);
       player.setPlaybackRate(speed);
     },

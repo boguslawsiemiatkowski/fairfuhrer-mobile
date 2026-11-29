@@ -9,7 +9,7 @@ import {
 } from "react-native";
 import Svg, { Path, Circle, Line, Polyline } from "react-native-svg";
 import Animated, { FadeInDown, FadeOutUp } from "react-native-reanimated";
-import * as Haptics from "expo-haptics";
+import { triggerLightImpactHaptic, triggerSelectionHaptic } from "@/lib/haptics";
 import { CategoryIcon, categoryColorFor } from "@/components/CategoryIcon";
 import { usePlacesStore } from "@/stores/placesStore";
 import {
@@ -312,7 +312,7 @@ export function RoutePlannerCard({
   }, [activeOrigin, destinationCoords]);
 
   const handleOpenPinOnMap = () => {
-    void Haptics.selectionAsync().catch(() => {});
+    triggerSelectionHaptic();
     if (place.location?.coordinates) {
       focusMapOnCoords(place.location.coordinates, 16, place.id);
     } else {
@@ -322,13 +322,13 @@ export function RoutePlannerCard({
   };
 
   const handleSelectGps = () => {
-    void Haptics.selectionAsync().catch(() => {});
+    triggerSelectionHaptic();
     setShowOriginSearch(false);
     void startRouteWithGps(place, profile);
   };
 
   const handleSelectSuggestion = (item: OriginSuggestion) => {
-    void Haptics.selectionAsync().catch(() => {});
+    triggerSelectionHaptic();
     setShowOriginSearch(false);
     setOriginQuery("");
     setGeoSuggestions([]);
@@ -346,7 +346,7 @@ export function RoutePlannerCard({
   };
 
   const handlePickOnMap = () => {
-    void Haptics.selectionAsync().catch(() => {});
+    triggerSelectionHaptic();
     setShowOriginSearch(false);
     startPickingOnMap(place, profile);
     if (place.location?.coordinates) {
@@ -358,7 +358,7 @@ export function RoutePlannerCard({
   };
 
   const handleProfilePress = (nextProfile: RouteProfile) => {
-    void Haptics.selectionAsync().catch(() => {});
+    triggerSelectionHaptic();
     if (!activeOrigin) {
       // Jeśli użytkownik od razu kliknie Zu Fuß / Fahrrad / Auto (jak na Webie),
       // automatycznie uruchamiamy wyznaczanie trasy z jego GPS!
@@ -369,7 +369,7 @@ export function RoutePlannerCard({
   };
 
   const handleShowRouteOnMap = () => {
-    void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
+    triggerLightImpactHaptic();
     setSelectedPlaceId(place.id);
     triggerFitBounds();
     onOpenOnMap();
@@ -414,7 +414,7 @@ export function RoutePlannerCard({
             <TouchableOpacity
               style={s.resetBtn}
               onPress={() => {
-                void Haptics.selectionAsync().catch(() => {});
+                triggerSelectionHaptic();
                 clearRoute();
               }}
               hitSlop={8}
@@ -490,7 +490,7 @@ export function RoutePlannerCard({
                 s.originBtnActive,
             ]}
             onPress={() => {
-              void Haptics.selectionAsync().catch(() => {});
+              triggerSelectionHaptic();
               setShowOriginSearch((v) => !v);
             }}
             activeOpacity={0.8}

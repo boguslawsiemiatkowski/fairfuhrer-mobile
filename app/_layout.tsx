@@ -66,6 +66,19 @@ Sentry.init({
 SplashScreen.preventAutoHideAsync();
 initializePurchases();
 
+export const unstable_settings = {
+  // Gwarantuje, że grupa (tabs) jest zawsze pierwszym ekranem na głównym stosie,
+  // nawet gdy aplikacja otwiera się bezpośrednio z deep linku (np. /place/123).
+  anchor: "(tabs)",
+};
+
+// Wspólne opcje dla ekranów kartowych z szuflady (iOS full-screen swipe back).
+const CARD_SCREEN_OPTIONS = {
+  presentation: "card" as const,
+  animation: "slide_from_right" as const,
+  fullScreenGestureEnabled: true,
+};
+
 // Wspólne opcje dla ekranów modalnych (iOS sheet + swipe-down to dismiss).
 const MODAL_SCREEN_OPTIONS = {
   presentation: "modal" as const,
@@ -132,14 +145,10 @@ function RootLayoutNav() {
         }}
       >
         <Stack.Screen name="(tabs)" />
-        <Stack.Screen
-          name="(drawer)"
-          options={{
-            presentation: "card",
-            animation: "slide_from_right",
-            fullScreenGestureEnabled: true,
-          }}
-        />
+        <Stack.Screen name="(drawer)/hilfe" options={CARD_SCREEN_OPTIONS} />
+        <Stack.Screen name="(drawer)/datenschutz" options={CARD_SCREEN_OPTIONS} />
+        <Stack.Screen name="(drawer)/agb" options={CARD_SCREEN_OPTIONS} />
+        <Stack.Screen name="(drawer)/impressum" options={CARD_SCREEN_OPTIONS} />
         <Stack.Screen name="place/[id]" options={MODAL_SCREEN_OPTIONS} />
         <Stack.Screen name="custom-paywall" options={MODAL_SCREEN_OPTIONS} />
         <Stack.Screen name="auth-modal" options={MODAL_SCREEN_OPTIONS} />

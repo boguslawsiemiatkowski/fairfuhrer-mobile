@@ -7,8 +7,8 @@ import {
   ActivityIndicator,
   BackHandler,
   Alert,
-  Linking,
 } from "react-native";
+import * as Linking from "expo-linking";
 import { SafeAreaView } from "react-native-safe-area-context";
 import Mapbox, {
   Camera,

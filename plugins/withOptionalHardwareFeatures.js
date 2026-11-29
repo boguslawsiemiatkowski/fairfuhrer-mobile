@@ -45,6 +45,23 @@ module.exports = function withOptionalHardwareFeatures(config) {
       }
     }
 
+    // Android 11+ (API 30+) package visibility: jawna deklaracja intencji
+    // dla schematów `mailto:` (SENDTO) oraz `tel:` (DIAL), zgodnie z dokumentacją Expo Linking.
+    if (!Array.isArray(manifest.queries)) {
+      manifest.queries = [];
+    }
+    manifest.queries.push({
+      intent: [
+        {
+          action: [{ $: { "android:name": "android.intent.action.SENDTO" } }],
+          data: [{ $: { "android:scheme": "mailto" } }],
+        },
+        {
+          action: [{ $: { "android:name": "android.intent.action.DIAL" } }],
+        },
+      ],
+    });
+
     return modConfig;
   });
 };

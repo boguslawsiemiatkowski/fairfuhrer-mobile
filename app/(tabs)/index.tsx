@@ -7,9 +7,9 @@ import {
   StyleSheet,
   ActivityIndicator,
   Keyboard,
-  Linking,
   useWindowDimensions,
 } from "react-native";
+import * as Linking from "expo-linking";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useRouter, useFocusEffect, useScrollToTop } from "expo-router";
 import Svg, { Polygon, Circle } from "react-native-svg";

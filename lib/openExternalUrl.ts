@@ -1,4 +1,5 @@
-import { Alert, Linking } from "react-native";
+import { Alert } from "react-native";
+import * as Linking from "expo-linking";
 import * as WebBrowser from "expo-web-browser";
 import * as Sentry from "@sentry/react-native";
 

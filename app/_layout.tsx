@@ -1,5 +1,7 @@
 import { useEffect, useState } from "react";
-import { Stack, useNavigationContainerRef } from "expo-router";
+import { View, Text, TouchableOpacity, StyleSheet } from "react-native";
+import { Stack, useNavigationContainerRef, type ErrorBoundaryProps } from "expo-router";
+import { SafeAreaView } from "react-native-safe-area-context";
 import { StatusBar } from "expo-status-bar";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import * as SplashScreen from "expo-splash-screen";
@@ -85,8 +87,89 @@ const MODAL_SCREEN_OPTIONS = {
   animation: "slide_from_bottom" as const,
   gestureEnabled: true,
   gestureDirection: "vertical" as const,
-  sheetGrabberVisible: true,
 };
+
+export function ErrorBoundary({ error, retry }: ErrorBoundaryProps) {
+  useEffect(() => {
+    Sentry.captureException(error, { tags: { boundary: "expo-router-root" } });
+  }, [error]);
+
+  return (
+    <SafeAreaView style={errorStyles.container}>
+      <View style={errorStyles.card}>
+        <Text style={errorStyles.eyebrow}>FEHLER</Text>
+        <Text style={errorStyles.title}>ETWAS IST SCHIEFGELAUFEN</Text>
+        <Text style={errorStyles.subtitle}>
+          Ein unerwarteter Fehler ist aufgetreten. Bitte versuche es erneut.
+        </Text>
+        <TouchableOpacity style={errorStyles.btn} onPress={() => void retry()} activeOpacity={0.85}>
+          <Text style={errorStyles.btnText}>ERNEUT VERSUCHEN</Text>
+        </TouchableOpacity>
+      </View>
+    </SafeAreaView>
+  );
+}
+
+const errorStyles = StyleSheet.create({
+  container: {
+    flex: 1,
+    backgroundColor: "#f8f8ff",
+    alignItems: "center",
+    justifyContent: "center",
+    paddingHorizontal: 24,
+  },
+  card: {
+    width: "100%",
+    maxWidth: 360,
+    backgroundColor: "#ffffff",
+    borderWidth: 2,
+    borderColor: "#18222f",
+    padding: 24,
+    alignItems: "center",
+    gap: 10,
+    shadowColor: "#18222f",
+    shadowOffset: { width: 4, height: 4 },
+    shadowOpacity: 1,
+    shadowRadius: 0,
+    elevation: 4,
+  },
+  eyebrow: {
+    fontFamily: "FiraSansCondensed_700Bold",
+    fontSize: 12,
+    color: "#fc6c14",
+    letterSpacing: 1.8,
+  },
+  title: {
+    fontFamily: "Anton_400Regular",
+    fontSize: 26,
+    color: "#18222f",
+    letterSpacing: 0.6,
+    textAlign: "center",
+  },
+  subtitle: {
+    fontFamily: "FiraSansCondensed_400Regular",
+    fontSize: 16,
+    lineHeight: 22,
+    color: "#4a5568",
+    textAlign: "center",
+    marginBottom: 8,
+  },
+  btn: {
+    width: "100%",
+    backgroundColor: "#fc6c14",
+    borderWidth: 2,
+    borderColor: "#18222f",
+    paddingVertical: 12,
+    paddingHorizontal: 20,
+    alignItems: "center",
+  },
+  btnText: {
+    fontFamily: "FiraSansCondensed_700Bold",
+    fontSize: 16,
+    color: "#ffffff",
+    letterSpacing: 0.6,
+  },
+});
 
 function RootLayoutNav() {
   const { isLoading, isPro } = useAuth();
@@ -157,7 +240,6 @@ function RootLayoutNav() {
           options={{
             ...MODAL_SCREEN_OPTIONS,
             gestureEnabled: false,
-            sheetGrabberVisible: false,
           }}
         />
         <Stack.Screen
@@ -169,7 +251,6 @@ function RootLayoutNav() {
             // aby użytkownik mógł swobodnie przewijać zawartość odtwarzacza i playlistę
             // w górę i w dół. Do minimalizowania i zamykania służą duże przyciski w nagłówku.
             gestureEnabled: false,
-            sheetGrabberVisible: false,
           }}
         />
       </Stack>

@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState, type ComponentRef } from "react";
 import {
   View,
   Text,
@@ -8,7 +8,7 @@ import {
   ActivityIndicator,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { useLocalSearchParams, useRouter } from "expo-router";
+import { useLocalSearchParams, useRouter, useScrollToTop } from "expo-router";
 import { useAuth } from "@/context/AuthContext";
 import MenuButton from "@/components/MenuButton";
 import AuthScreen from "@/components/auth/AuthScreen";
@@ -24,6 +24,8 @@ type AccountSection = "profil" | "einstellungen" | "offline-karten" | "premium" 
 function AccountScreen() {
   const { user, profile, isPro, signOut, deleteAccount, refreshProfile, refreshPro } = useAuth();
   const [activeSection, setActiveSection] = useState<AccountSection>("profil");
+  const scrollRef = useRef<ComponentRef<typeof ScrollView>>(null);
+  useScrollToTop(scrollRef);
 
   return (
     <SafeAreaView style={s.container} edges={["top", "left", "right"]}>
@@ -73,6 +75,7 @@ function AccountScreen() {
 
       {/* Content */}
       <ScrollView
+        ref={scrollRef}
         style={{ flex: 1 }}
         contentContainerStyle={s.sectionContent}
         keyboardShouldPersistTaps="handled"

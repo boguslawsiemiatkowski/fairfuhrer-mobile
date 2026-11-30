@@ -1,6 +1,6 @@
 {
   "expo": {
-    "name": "Fairführer+",
+    "name": "Fairfhrer+",
     "slug": "fairfuhrer-mobile",
     "scheme": "fairfuhrer",
     "owner": "darsim",
@@ -97,7 +97,12 @@
         }
       ],
       "expo-secure-store",
-      "expo-image-picker",
+      [
+        "expo-image-picker",
+        {
+          "microphonePermission": false
+        }
+      ],
       "expo-web-browser",
       [
         "expo-splash-screen",
@@ -128,7 +133,8 @@
           }
         }
       ],
-      "./plugins/withOptionalHardwareFeatures"
+      "./plugins/withOptionalHardwareFeatures",
+      "./plugins/withAndroidAppName"
     ]
   }
 }

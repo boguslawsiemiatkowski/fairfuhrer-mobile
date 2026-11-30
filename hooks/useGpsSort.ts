@@ -38,6 +38,10 @@ export function useGpsSort(dataReady: boolean): {
   // GPS zamienia sie w strumien identycznych zdarzen (jak w useTabGpsCenter).
   const reportedRef = useRef(false);
 
+  // Chroni przed wielokrotnym otwieraniem systemowego okna GrantPermissionsActivity
+  // podczas automatycznego sortowania przy przełączaniu zakładek.
+  const askedPermissionRef = useRef(false);
+
   useEffect(() => {
     mountedRef.current = true;
     return () => {
@@ -45,7 +49,7 @@ export function useGpsSort(dataReady: boolean): {
     };
   }, []);
 
-  const run = useCallback(async () => {
+  const run = useCallback(async (isManualRequest = false) => {
     if (inFlightRef.current) return;
     inFlightRef.current = true;
     setStatus("locating");
@@ -61,8 +65,20 @@ export function useGpsSort(dataReady: boolean): {
     };
 
     try {
-      const { status: permission, canAskAgain } =
-        await Location.requestForegroundPermissionsAsync();
+      // 1. Najpierw cichy odczyt getForegroundPermissionsAsync() — nie otwiera
+      //    systemowego okna GrantPermissionsActivity, które na Androidzie powoduje
+      //    jednoklatkowe mignięcie paska statusu (zegarka/baterii).
+      let perm = await Location.getForegroundPermissionsAsync();
+      if (
+        perm.status !== "granted" &&
+        perm.canAskAgain &&
+        (isManualRequest || !askedPermissionRef.current)
+      ) {
+        askedPermissionRef.current = true;
+        perm = await Location.requestForegroundPermissionsAsync();
+      }
+
+      const { status: permission, canAskAgain } = perm;
       // Odmowa uprawnien to normalny wybor uzytkownika, nie awaria — sam
       // breadcrumb. Nie ustawiamy doneRef: zgoda moze zostac przyznana
       // pozniej (przycisk na liscie albo ustawienia systemu).
@@ -107,7 +123,7 @@ export function useGpsSort(dataReady: boolean): {
 
   useEffect(() => {
     if (!dataReady || !isFocused || doneRef.current) return;
-    void run();
+    void run(false);
   }, [dataReady, isFocused, run]);
 
   /**
@@ -121,7 +137,7 @@ export function useGpsSort(dataReady: boolean): {
       setStatus("ready");
       return;
     }
-    void run();
+    void run(true);
   }, [run]);
 
   return { orderedIds, setOrderedIds, orderedIdsRef, status, sortByLocation };

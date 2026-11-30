@@ -28,6 +28,11 @@ export function useTabGpsCenter(dataReady: boolean): {
   // zamienialoby jedno zepsute GPS w strumien identycznych zdarzen.
   const reportedRef = useRef(false);
 
+  // Chroni przed wielokrotnym wywoływaniem systemowego Activity uprawnień
+  // (requestForegroundPermissionsAsync) przy każdym przełączeniu zakładki,
+  // co na Androidzie powoduje jednoklatkowe mignięcie systemowego paska statusu.
+  const askedPermissionRef = useRef(false);
+
   const markPermissionGranted = useCallback(() => {
     setHasPermission(true);
   }, []);
@@ -47,15 +52,19 @@ export function useTabGpsCenter(dataReady: boolean): {
 
     (async () => {
       try {
-        const { status } = await Location.requestForegroundPermissionsAsync();
-        if (status !== "granted") {
-          // Odmowa uprawnien to normalny wybor uzytkownika, nie awaria — sam
-          // breadcrumb, zeby nie zasmiecac listy issues. Nie ustawiamy
-          // doneRef: przy kolejnym wejsciu sprobujemy ponownie, bo zgoda
-          // mogla zostac w miedzyczasie przyznana w ustawieniach systemu.
+        // 1. Najpierw cichy odczyt getForegroundPermissionsAsync() — nie otwiera
+        //    systemowego okna GrantPermissionsActivity, więc nie powoduje mignięcia
+        //    zegarka i ikonek na pasku statusu Androida przy przełączaniu zakładek.
+        let perm = await Location.getForegroundPermissionsAsync();
+        if (perm.status !== "granted" && perm.canAskAgain && !askedPermissionRef.current) {
+          askedPermissionRef.current = true;
+          perm = await Location.requestForegroundPermissionsAsync();
+        }
+
+        if (perm.status !== "granted") {
           Sentry.addBreadcrumb({
             category: "gps-tab-center",
-            message: `permission ${status}`,
+            message: `permission ${perm.status}`,
             level: "info",
           });
           return;

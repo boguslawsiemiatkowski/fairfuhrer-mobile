@@ -103,83 +103,85 @@ export function KategorieBar({
 
   return (
     <View>
-      <Modal
-        transparent
-        visible={modalVisible}
-        animationType="none"
-        onShow={handleModalShow}
-        onRequestClose={() => closeMenu(selectedId)}
-        statusBarTranslucent
-      >
-        <Animated.View
-          style={[styles.kategorieBackdrop, backdropAnimatedStyle]}
-          pointerEvents="box-none"
+      {modalVisible && (
+        <Modal
+          transparent
+          visible={modalVisible}
+          animationType="none"
+          onShow={handleModalShow}
+          onRequestClose={() => closeMenu(selectedId)}
+          statusBarTranslucent
         >
-          <TouchableOpacity
-            style={StyleSheet.absoluteFill}
-            activeOpacity={1}
-            onPress={() => closeMenu(selectedId)}
-          />
-        </Animated.View>
-
-        <Animated.View
-          style={[styles.kategorieMenu, { paddingBottom: insets.bottom }, menuAnimatedStyle]}
-        >
-          <TouchableOpacity
-            style={[
-              styles.kategorieMenuItem,
-              selectedId === null && styles.kategorieMenuItemActive,
-            ]}
-            onPress={() => closeMenu(null)}
-            activeOpacity={0.7}
+          <Animated.View
+            style={[styles.kategorieBackdrop, backdropAnimatedStyle]}
+            pointerEvents="box-none"
           >
-            <View style={styles.kategorieMenuIcon}>
-              <CategoryIcon
-                categoryId={null}
-                color={selectedId === null ? "#fff" : "#000"}
-                strokeColor={selectedId === null ? "#000" : "#fff"}
-              />
-            </View>
-            <Text
+            <TouchableOpacity
+              style={StyleSheet.absoluteFill}
+              activeOpacity={1}
+              onPress={() => closeMenu(selectedId)}
+            />
+          </Animated.View>
+
+          <Animated.View
+            style={[styles.kategorieMenu, { paddingBottom: insets.bottom }, menuAnimatedStyle]}
+          >
+            <TouchableOpacity
               style={[
-                styles.kategorieMenuText,
-                selectedId === null && styles.kategorieMenuTextActive,
+                styles.kategorieMenuItem,
+                selectedId === null && styles.kategorieMenuItemActive,
               ]}
+              onPress={() => closeMenu(null)}
+              activeOpacity={0.7}
             >
-              Alle
-            </Text>
-          </TouchableOpacity>
-          {categories.map((cat) => {
-            const isActive = cat.id === selectedId;
-            return (
-              <TouchableOpacity
-                key={cat.id}
-                style={[styles.kategorieMenuItem, isActive && styles.kategorieMenuItemActive]}
-                onPress={() => closeMenu(cat.id)}
-                activeOpacity={0.7}
+              <View style={styles.kategorieMenuIcon}>
+                <CategoryIcon
+                  categoryId={null}
+                  color={selectedId === null ? "#fff" : "#000"}
+                  strokeColor={selectedId === null ? "#000" : "#fff"}
+                />
+              </View>
+              <Text
+                style={[
+                  styles.kategorieMenuText,
+                  selectedId === null && styles.kategorieMenuTextActive,
+                ]}
               >
-                <View style={styles.kategorieMenuIcon}>
-                  <CategoryIcon
-                    categoryId={cat.id}
-                    color={categoryColorFor(cat)}
-                    strokeColor="#fff"
-                  />
-                </View>
-                <View style={styles.kategorieMenuTextWrap}>
-                  <Text
-                    style={[styles.kategorieMenuText, isActive && styles.kategorieMenuTextActive]}
-                  >
-                    {cat.Name}
-                  </Text>
-                  {/* Der Hinweis „Basis-Nutzer sehen nur 50 % der
-                      Sehenswertes-Orte" ist entfallen: alle Audiopins sind
-                      für jeden frei. */}
-                </View>
-              </TouchableOpacity>
-            );
-          })}
-        </Animated.View>
-      </Modal>
+                Alle
+              </Text>
+            </TouchableOpacity>
+            {categories.map((cat) => {
+              const isActive = cat.id === selectedId;
+              return (
+                <TouchableOpacity
+                  key={cat.id}
+                  style={[styles.kategorieMenuItem, isActive && styles.kategorieMenuItemActive]}
+                  onPress={() => closeMenu(cat.id)}
+                  activeOpacity={0.7}
+                >
+                  <View style={styles.kategorieMenuIcon}>
+                    <CategoryIcon
+                      categoryId={cat.id}
+                      color={categoryColorFor(cat)}
+                      strokeColor="#fff"
+                    />
+                  </View>
+                  <View style={styles.kategorieMenuTextWrap}>
+                    <Text
+                      style={[styles.kategorieMenuText, isActive && styles.kategorieMenuTextActive]}
+                    >
+                      {cat.Name}
+                    </Text>
+                    {/* Der Hinweis „Basis-Nutzer sehen nur 50 % der
+                        Sehenswertes-Orte" ist entfallen: alle Audiopins sind
+                        für jeden frei. */}
+                  </View>
+                </TouchableOpacity>
+              );
+            })}
+          </Animated.View>
+        </Modal>
+      )}
 
       <TouchableOpacity onPress={openMenu} activeOpacity={0.85}>
         <Animated.View

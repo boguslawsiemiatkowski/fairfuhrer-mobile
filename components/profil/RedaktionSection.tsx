@@ -9,11 +9,12 @@ import {
   ScrollView,
 } from "react-native";
 import { Image } from "expo-image";
+import { File, UploadTask, UploadType } from "expo-file-system";
 import * as ImagePicker from "expo-image-picker";
 import * as DocumentPicker from "expo-document-picker";
 import Animated from "react-native-reanimated";
 import { User } from "@supabase/supabase-js";
-import { apiFetch } from "@/lib/apiAuth";
+import { apiFetch, getAuthHeaders } from "@/lib/apiAuth";
 import { getRedaktionPageContent, type RedaktionPageContent } from "@/lib/directus";
 
 const MAPBOX_TOKEN = process.env.EXPO_PUBLIC_MAPBOX_TOKEN ?? "";
@@ -61,29 +62,40 @@ const DEFAULTS = {
   error_message: "Ein Fehler ist aufgetreten. Bitte versuche es erneut.",
 };
 
-// ─── Upload helper — przez web API /api/directus-upload ─────────────────────
+// ─── Upload helper — nativer Expo UploadTask → web API /api/directus-upload ──
 
-async function uploadFile(uri: string, filename: string, mimeType: string): Promise<string> {
-  const formData = new FormData();
-  formData.append("file", {
-    // React Native FormData przyjmuje obiekt z uri/name/type — bez File API.
-    // Cast na any bo TS typuje FormData zbyt strictly dla RN.
-    uri,
-    name: filename,
-    type: mimeType,
-  } as any);
+async function uploadFile(uri: string, mimeType: string): Promise<string> {
+  const apiUrl = process.env.EXPO_PUBLIC_SITE_URL;
+  if (!apiUrl) {
+    throw new Error("Server-URL fehlt.");
+  }
 
-  const res = await apiFetch("/api/directus-upload", {
-    method: "POST",
-    body: formData,
-    // Uwaga: NIE ustawiaj Content-Type — RN automatycznie doda multipart boundary.
+  const authHeaders = await getAuthHeaders();
+  const task = new UploadTask(new File(uri), `${apiUrl}/api/directus-upload`, {
+    httpMethod: "POST",
+    uploadType: UploadType.MULTIPART,
+    fieldName: "file",
+    mimeType,
+    headers: authHeaders,
   });
 
-  if (!res.ok) {
-    throw new Error(`Upload fehlgeschlagen (${res.status})`);
+  const result = await task.uploadAsync();
+  if (result.status < 200 || result.status >= 300) {
+    let message = `Upload fehlgeschlagen (HTTP ${result.status})`;
+    try {
+      const parsed = JSON.parse(result.body) as { error?: string };
+      if (parsed.error) message = parsed.error;
+    } catch {
+      // Fallback-Meldung behalten
+    }
+    throw new Error(message);
   }
-  const data = await res.json();
-  return data.id as string;
+
+  const data = JSON.parse(result.body) as { id?: string };
+  if (!data.id) {
+    throw new Error("Keine Datei-ID erhalten.");
+  }
+  return data.id;
 }
 
 // ─── Mapbox geocoding ───────────────────────────────────────────────────────
@@ -156,14 +168,17 @@ export default function RedaktionSection({ user: _user }: Props) {
   const [titelbildId, setTitelbildId] = useState<string | null>(null);
   const [titelbildPreview, setTitelbildPreview] = useState<string | null>(null);
   const [titelbildUploading, setTitelbildUploading] = useState(false);
+  const [titelbildError, setTitelbildError] = useState<string | null>(null);
 
   const [audioId, setAudioId] = useState<string | null>(null);
   const [audioName, setAudioName] = useState<string | null>(null);
   const [audioUploading, setAudioUploading] = useState(false);
+  const [audioError, setAudioError] = useState<string | null>(null);
 
   const [galerieIds, setGalerieIds] = useState<string[]>([]);
   const [galeriePreviews, setGaleriePreviews] = useState<string[]>([]);
   const [galerieUploading, setGalerieUploading] = useState(false);
+  const [galerieError, setGalerieError] = useState<string | null>(null);
 
   // Submit state
   const [error, setError] = useState<string | null>(null);
@@ -200,45 +215,46 @@ export default function RedaktionSection({ user: _user }: Props) {
 
   // ── Upload handlers ──
   async function pickTitelbild() {
-    const result = await ImagePicker.launchImageLibraryAsync({
-      mediaTypes: ["images"],
-      allowsEditing: false,
-      quality: 0.85,
-    });
-    if (result.canceled || !result.assets[0]) return;
-    const asset = result.assets[0];
-    setTitelbildUploading(true);
+    setTitelbildError(null);
     setError(null);
     try {
-      const filename = asset.fileName ?? `titelbild-${Date.now()}.jpg`;
+      const result = await ImagePicker.launchImageLibraryAsync({
+        mediaTypes: ["images"],
+        allowsEditing: false,
+        quality: 0.85,
+      });
+      if (result.canceled || !result.assets[0]) return;
+      const asset = result.assets[0];
+      setTitelbildUploading(true);
       const mimeType = asset.mimeType ?? "image/jpeg";
-      const id = await uploadFile(asset.uri, filename, mimeType);
+      const id = await uploadFile(asset.uri, mimeType);
       setTitelbildId(id);
       setTitelbildPreview(asset.uri);
-    } catch {
-      setError("Titelbild-Upload fehlgeschlagen.");
+    } catch (err) {
+      setTitelbildError(err instanceof Error ? err.message : "Titelbild-Upload fehlgeschlagen.");
     } finally {
       setTitelbildUploading(false);
     }
   }
 
   async function pickAudio() {
-    const result = await DocumentPicker.getDocumentAsync({
-      type: "audio/*",
-      copyToCacheDirectory: true,
-    });
-    if (result.canceled || !result.assets[0]) return;
-    const asset = result.assets[0];
-    setAudioUploading(true);
+    setAudioError(null);
     setError(null);
     try {
+      const result = await DocumentPicker.getDocumentAsync({
+        type: "audio/*",
+        copyToCacheDirectory: true,
+      });
+      if (result.canceled || !result.assets[0]) return;
+      const asset = result.assets[0];
+      setAudioUploading(true);
       const filename = asset.name;
       const mimeType = asset.mimeType ?? "audio/mpeg";
-      const id = await uploadFile(asset.uri, filename, mimeType);
+      const id = await uploadFile(asset.uri, mimeType);
       setAudioId(id);
       setAudioName(filename);
-    } catch {
-      setError("Audio-Upload fehlgeschlagen.");
+    } catch (err) {
+      setAudioError(err instanceof Error ? err.message : "Audio-Upload fehlgeschlagen.");
     } finally {
       setAudioUploading(false);
     }
@@ -247,29 +263,29 @@ export default function RedaktionSection({ user: _user }: Props) {
   async function pickGalerie() {
     const remaining = 6 - galerieIds.length;
     if (remaining <= 0) return;
-    const result = await ImagePicker.launchImageLibraryAsync({
-      mediaTypes: ["images"],
-      allowsMultipleSelection: true,
-      selectionLimit: remaining,
-      quality: 0.85,
-    });
-    if (result.canceled) return;
-    setGalerieUploading(true);
+    setGalerieError(null);
     setError(null);
     try {
+      const result = await ImagePicker.launchImageLibraryAsync({
+        mediaTypes: ["images"],
+        allowsMultipleSelection: true,
+        selectionLimit: remaining,
+        quality: 0.85,
+      });
+      if (result.canceled) return;
+      setGalerieUploading(true);
       const newIds: string[] = [];
       const newPreviews: string[] = [];
       for (const asset of result.assets.slice(0, remaining)) {
-        const filename = asset.fileName ?? `galerie-${Date.now()}.jpg`;
         const mimeType = asset.mimeType ?? "image/jpeg";
-        const id = await uploadFile(asset.uri, filename, mimeType);
+        const id = await uploadFile(asset.uri, mimeType);
         newIds.push(id);
         newPreviews.push(asset.uri);
       }
       setGalerieIds((p) => [...p, ...newIds]);
       setGaleriePreviews((p) => [...p, ...newPreviews]);
-    } catch {
-      setError("Galerie-Upload fehlgeschlagen.");
+    } catch (err) {
+      setGalerieError(err instanceof Error ? err.message : "Galerie-Upload fehlgeschlagen.");
     } finally {
       setGalerieUploading(false);
     }
@@ -302,7 +318,7 @@ export default function RedaktionSection({ user: _user }: Props) {
           Vollbeschreibung: vollbeschreibung.trim() || null,
           Titelbild: titelbildId,
           Audio: audioId,
-          Galerie: galerieIds.length > 0 ? galerieIds : null,
+          ...(galerieIds.length > 0 ? { Galerie: galerieIds } : {}),
         }),
       });
       const data = await res.json();
@@ -440,6 +456,7 @@ export default function RedaktionSection({ user: _user }: Props) {
             <Text style={s.uploadBtnText}>{titelbildPreview ? "Bild ändern" : "Bild wählen"}</Text>
           )}
         </TouchableOpacity>
+        {titelbildError && <Text style={s.errorText}>{titelbildError}</Text>}
       </View>
 
       {/* Audio */}
@@ -453,6 +470,7 @@ export default function RedaktionSection({ user: _user }: Props) {
             <Text style={s.uploadBtnText}>{audioName ? "Datei ändern" : "Audiodatei wählen"}</Text>
           )}
         </TouchableOpacity>
+        {audioError && <Text style={s.errorText}>{audioError}</Text>}
       </View>
 
       {/* Galerie */}
@@ -479,6 +497,7 @@ export default function RedaktionSection({ user: _user }: Props) {
             )}
           </TouchableOpacity>
         )}
+        {galerieError && <Text style={s.errorText}>{galerieError}</Text>}
       </View>
 
       <TouchableOpacity

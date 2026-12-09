@@ -9,6 +9,7 @@ import {
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useLocalSearchParams, useRouter, useScrollToTop } from "expo-router";
+import Svg, { Path } from "react-native-svg";
 import {
   KeyboardAwareScrollView,
   type KeyboardAwareScrollViewRef,
@@ -25,6 +26,27 @@ import OfflineKartenSection from "@/components/profil/OfflineKartenSection";
 
 type AccountSection = "profil" | "einstellungen" | "offline-karten" | "premium" | "redaktion";
 
+function SparklesIcon({ size = 13, color = "#ffffff" }: { size?: number; color?: string }) {
+  return (
+    <Svg
+      width={size}
+      height={size}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke={color}
+      strokeWidth={2.2}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      <Path d="M9.937 15.5A2 2 0 0 0 8.5 14.063l-6.135-1.582a.5.5 0 0 1 0-.962L8.5 9.936A2 2 0 0 0 9.937 8.5l1.582-6.135a.5.5 0 0 1 .963 0L14.063 8.5A2 2 0 0 0 15.5 9.937l6.135 1.581a.5.5 0 0 1 0 .964L15.5 14.063a2 2 0 0 0-1.437 1.437l-1.582 6.135a.5.5 0 0 1-.963 0z" />
+      <Path d="M20 3v4" />
+      <Path d="M22 5h-4" />
+      <Path d="M4 17v2" />
+      <Path d="M5 18H3" />
+    </Svg>
+  );
+}
+
 function AccountScreen() {
   const { user, profile, isPro, signOut, deleteAccount, refreshProfile, refreshPro } = useAuth();
   const insets = useSafeAreaInsets();
@@ -34,15 +56,13 @@ function AccountScreen() {
 
   return (
     <View style={[s.container, { paddingTop: insets.top }]}>
-      {/* Header — minimalna identyfikacja konta: email + plan. Avatar/username
-          świadomie pominięte, dopóki nie ma realnych community-features. */}
+      {/* Header — Markenname + einheitlicher Plan-Badge (analog Web-App). */}
       <View style={s.accountHeader}>
         <View style={s.accountHeaderInfo}>
-          <Text style={s.accountEmail}>{user?.email}</Text>
+          <Text style={s.brandTitle}>FAIRFÜHRER</Text>
           <View style={[s.planBadge, isPro && s.planBadgePro]}>
-            <Text style={[s.planBadgeText, isPro && s.planBadgeTextPro]}>
-              {isPro ? "★ FAIRFÜHRER+" : "Kostenlos"}
-            </Text>
+            {isPro && <SparklesIcon size={13} color="#ffffff" />}
+            <Text style={s.planBadgeText}>{isPro ? "Fairführer+ (Pro)" : "Basis-Konto"}</Text>
           </View>
         </View>
         <MenuButton />
@@ -175,33 +195,35 @@ const s = StyleSheet.create({
     borderBottomColor: "#18222f",
   },
   accountHeaderInfo: { flex: 1, gap: 6 },
-  accountEmail: {
-    fontSize: 16,
-    color: "#18222f",
-    fontFamily: "FiraSansCondensed_600SemiBold",
+  brandTitle: {
+    fontFamily: "Anton_400Regular",
+    fontSize: 26,
+    color: "#fc6c14",
+    letterSpacing: 2.2,
+    lineHeight: 30,
   },
   planBadge: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 5,
     alignSelf: "flex-start",
     borderWidth: 1.5,
     borderColor: "#18222f",
-    backgroundColor: "#f8f8ff",
-    paddingHorizontal: 12,
-    paddingVertical: 3,
-    borderRadius: 6,
-    marginTop: 2,
+    backgroundColor: "#18222f",
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: 4,
   },
   planBadgePro: {
     backgroundColor: "#fc6c14",
     borderColor: "#18222f",
   },
   planBadgeText: {
-    color: "#18222f",
+    color: "#ffffff",
     fontFamily: "FiraSansCondensed_700Bold",
     fontSize: 12,
-    letterSpacing: 0.5,
-  },
-  planBadgeTextPro: {
-    color: "#fff",
+    textTransform: "uppercase",
+    letterSpacing: 0.7,
   },
   navScroll: {
     backgroundColor: "#ffffff",

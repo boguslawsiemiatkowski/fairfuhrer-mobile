@@ -9,14 +9,12 @@ export type Region = {
   land: string; // wartość pola Land w Directus
 };
 
-export const REGIONS: Region[] = [
-  { label: "Deutschland", name: "Deutschland", land: "Deutschland" },
-  { label: "Österreich", name: "Österreich", land: "Österreich" },
-  { label: "Schweiz", name: "Schweiz", land: "Schweiz" },
-];
+// Bevorzugte Reihenfolge für die Kernländer — alle weiteren Länder aus Directus
+// (z. B. Polen, Italien, Liechtenstein …) erscheinen automatisch alphabetisch dahinter.
+const PREFERRED_COUNTRY_ORDER = ["Deutschland", "Österreich", "Schweiz"];
 
 export function placesInRegion(places: DirectusOrte[], region: Region): DirectusOrte[] {
-  return places.filter((p) => p.Land === region.land);
+  return places.filter((p) => (p.Land ?? "").trim() === region.land);
 }
 
 export function CityChips({
@@ -30,18 +28,31 @@ export function CityChips({
   allPlaces: DirectusOrte[];
   filteredPlaces: DirectusOrte[];
 }) {
+  const visibleRegions = useMemo<Region[]>(() => {
+    const uniqueLands = new Set<string>();
+    for (const p of allPlaces) {
+      const land = (p.Land ?? "").trim();
+      if (land) uniqueLands.add(land);
+    }
+    return Array.from(uniqueLands)
+      .sort((a, b) => {
+        const idxA = PREFERRED_COUNTRY_ORDER.indexOf(a);
+        const idxB = PREFERRED_COUNTRY_ORDER.indexOf(b);
+        if (idxA !== -1 && idxB !== -1) return idxA - idxB;
+        if (idxA !== -1) return -1;
+        if (idxB !== -1) return 1;
+        return a.localeCompare(b, "de");
+      })
+      .map((land) => ({ label: land, name: land, land }));
+  }, [allPlaces]);
+
   const counts = useMemo(() => {
     const map: Record<string, number> = {};
-    for (const region of REGIONS) {
+    for (const region of visibleRegions) {
       map[region.name] = placesInRegion(filteredPlaces, region).length;
     }
     return map;
-  }, [filteredPlaces]);
-
-  const visibleRegions = useMemo(
-    () => REGIONS.filter((r) => placesInRegion(allPlaces, r).length > 0),
-    [allPlaces],
-  );
+  }, [filteredPlaces, visibleRegions]);
 
   const allCount = filteredPlaces.length;
 

@@ -1,9 +1,10 @@
-import { useEffect, useState } from "react";
+import { type ComponentRef, useEffect, useRef, useState } from "react";
 import {
   View,
   Text,
   TextInput,
   TouchableOpacity,
+  Pressable,
   StyleSheet,
   ActivityIndicator,
   ScrollView,
@@ -140,6 +141,8 @@ export default function AuthScreen({ initialView = "welcome", onBack }: AuthScre
   const [registerSuccess, setRegisterSuccess] = useState(false);
   const [pendingEmail, setPendingEmail] = useState("");
   const [otpCode, setOtpCode] = useState("");
+  const [otpFocused, setOtpFocused] = useState(false);
+  const otpInputRef = useRef<ComponentRef<typeof TextInput>>(null);
   const [otpLoading, setOtpLoading] = useState(false);
   const [otpError, setOtpError] = useState<string | null>(null);
   const [resendCooldown, setResendCooldown] = useState(0);
@@ -444,18 +447,43 @@ export default function AuthScreen({ initialView = "welcome", onBack }: AuthScre
 
           <View style={s.fieldGroup}>
             <Text style={s.fieldLabel}>6-stelliger Bestätigungscode</Text>
-            <AnimatedTextInput
-              style={[s.input, s.otpInput, INPUT_FOCUS_TRANSITION]}
-              placeholder="000000"
-              placeholderTextColor="rgba(24, 23, 22, 0.35)"
-              value={otpCode}
-              onChangeText={(val) => setOtpCode(val.replace(/\D/g, "").slice(0, 6))}
-              keyboardType="number-pad"
-              textContentType="oneTimeCode"
-              autoComplete="one-time-code"
-              maxLength={6}
-              editable={!otpLoading}
-            />
+            <Pressable
+              style={s.otpBoxesRow}
+              onPress={() => otpInputRef.current?.focus()}
+              accessible={false}
+            >
+              {Array.from({ length: 6 }).map((_, idx) => {
+                const digit = otpCode[idx] ?? "";
+                const isActive =
+                  otpFocused && (idx === otpCode.length || (otpCode.length === 6 && idx === 5));
+                const isFilled = digit.length > 0;
+                return (
+                  <View
+                    key={idx}
+                    style={[s.otpBox, isFilled && s.otpBoxFilled, isActive && s.otpBoxActive]}
+                  >
+                    <Text style={[s.otpBoxText, !isFilled && s.otpBoxPlaceholder]}>
+                      {digit || "•"}
+                    </Text>
+                  </View>
+                );
+              })}
+              <TextInput
+                ref={otpInputRef}
+                style={s.otpHiddenInput}
+                value={otpCode}
+                onChangeText={(val) => setOtpCode(val.replace(/\D/g, "").slice(0, 6))}
+                onFocus={() => setOtpFocused(true)}
+                onBlur={() => setOtpFocused(false)}
+                keyboardType="number-pad"
+                textContentType="oneTimeCode"
+                autoComplete="one-time-code"
+                maxLength={6}
+                caretHidden
+                editable={!otpLoading}
+                accessibilityLabel="6-stelliger Bestätigungscode"
+              />
+            </Pressable>
           </View>
 
           <TouchableOpacity
@@ -959,12 +987,55 @@ const s = StyleSheet.create({
     fontFamily: "FiraSansCondensed_700Bold",
     color: "#18222f",
   },
-  otpInput: {
-    textAlign: "center",
+  otpBoxesRow: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    gap: 8,
+    width: "100%",
+    position: "relative",
+    marginTop: 4,
+  },
+  otpBox: {
+    flex: 1,
+    height: 58,
+    backgroundColor: "#ffffff",
+    borderWidth: 2,
+    borderColor: "#18222f",
+    borderRadius: 8,
+    alignItems: "center",
+    justifyContent: "center",
+    shadowColor: "#18222f",
+    shadowOffset: { width: 2, height: 2 },
+    shadowOpacity: 1,
+    shadowRadius: 0,
+    elevation: 2,
+  },
+  otpBoxFilled: {
+    backgroundColor: "#fffaf6",
+  },
+  otpBoxActive: {
+    borderColor: "#fc6c14",
+    backgroundColor: "#fff5ef",
+    shadowColor: "#fc6c14",
+  },
+  otpBoxText: {
+    fontFamily: "Anton_400Regular",
     fontSize: 28,
-    letterSpacing: 10,
-    fontFamily: "FiraSansCondensed_700Bold",
-    paddingVertical: 16,
+    color: "#18222f",
+    lineHeight: 34,
+  },
+  otpBoxPlaceholder: {
+    color: "rgba(24, 34, 47, 0.22)",
+    fontSize: 22,
+  },
+  otpHiddenInput: {
+    position: "absolute",
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+    opacity: 0.01,
+    fontSize: 1,
   },
   infoSuccessText: {
     color: "#2D6A4F",

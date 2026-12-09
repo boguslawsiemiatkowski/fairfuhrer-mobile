@@ -9,7 +9,7 @@
 import { useState } from "react";
 import { View, Text, TouchableOpacity, ActivityIndicator, StyleSheet } from "react-native";
 
-export default function ProfilSection({ user, signOut }: any) {
+export default function ProfilSection({ user, profile, signOut }: any) {
   const [signingOut, setSigningOut] = useState(false);
 
   const handleSignOut = async () => {
@@ -25,6 +25,10 @@ export default function ProfilSection({ user, signOut }: any) {
     <View style={s.section}>
       <View style={s.card}>
         <Text style={s.sectionTitle}>Kontodaten</Text>
+        <View style={s.infoRow}>
+          <Text style={s.infoLabel}>Benutzername</Text>
+          <Text style={s.infoValue}>{profile?.username || "—"}</Text>
+        </View>
         <View style={s.infoRow}>
           <Text style={s.infoLabel}>E-Mail-Adresse</Text>
           <Text style={s.infoValue}>{user?.email ?? "—"}</Text>

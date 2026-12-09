@@ -13,12 +13,16 @@
       "supportsTablet": true,
       "appleTeamId": "9KDCST4WJ2",
       "bundleIdentifier": "com.fairfuehrer.app",
-      "associatedDomains": ["applinks:www.fairfuehrer.guide"],
+      "associatedDomains": [
+        "applinks:www.fairfuehrer.guide"
+      ],
       "infoPlist": {
         "CFBundleDisplayName": "Fairführer+",
         "ITSAppUsesNonExemptEncryption": false,
         "RCTUseAssetCatalog": true,
-        "UIBackgroundModes": ["audio"],
+        "UIBackgroundModes": [
+          "audio"
+        ],
         "NSLocationWhenInUseUsageDescription": "Fairführer verwendet deinen Standort, um Orte in deiner Nähe auf der Karte anzuzeigen und die Liste nachhaltiger Orte nach Entfernung zu sortieren (z. B. „in der Nähe von Lindau\"). Ohne Standortfreigabe funktioniert die App weiterhin – lediglich die Nähe-Sortierung ist deaktiviert."
       }
     },
@@ -39,7 +43,10 @@
         {
           "action": "VIEW",
           "autoVerify": true,
-          "category": ["BROWSABLE", "DEFAULT"],
+          "category": [
+            "BROWSABLE",
+            "DEFAULT"
+          ],
           "data": [
             {
               "scheme": "https",
@@ -134,7 +141,8 @@
         }
       ],
       "./plugins/withOptionalHardwareFeatures",
-      "./plugins/withAndroidAppName"
+      "./plugins/withAndroidAppName",
+      "expo-status-bar"
     ]
   }
 }

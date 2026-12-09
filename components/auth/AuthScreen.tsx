@@ -131,17 +131,30 @@ export default function AuthScreen({ initialView = "welcome", onBack }: AuthScre
       setView(initialView);
     }
   }
+  const [username, setUsername] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [registerSuccess, setRegisterSuccess] = useState(false);
+  const [pendingEmail, setPendingEmail] = useState("");
+  const [otpCode, setOtpCode] = useState("");
+  const [otpLoading, setOtpLoading] = useState(false);
+  const [otpError, setOtpError] = useState<string | null>(null);
+  const [resendCooldown, setResendCooldown] = useState(0);
+  const [resendMessage, setResendMessage] = useState<string | null>(null);
   const [forgotSuccess, setForgotSuccess] = useState(false);
   const [consentAccepted, setConsentAccepted] = useState(false);
   const [content, setContent] = useState<AuthScreenContent | null>(null);
   const [restoring, setRestoring] = useState(false);
   const { refreshPro } = useAuth();
+
+  useEffect(() => {
+    if (resendCooldown <= 0) return;
+    const timer = setTimeout(() => setResendCooldown((c) => c - 1), 1000);
+    return () => clearTimeout(timer);
+  }, [resendCooldown]);
 
   useEffect(() => {
     let active = true;
@@ -199,11 +212,17 @@ export default function AuthScreen({ initialView = "welcome", onBack }: AuthScre
   };
 
   const reset = () => {
+    setUsername("");
     setEmail("");
     setPassword("");
     setConfirmPassword("");
     setError(null);
     setRegisterSuccess(false);
+    setPendingEmail("");
+    setOtpCode("");
+    setOtpError(null);
+    setResendMessage(null);
+    setResendCooldown(0);
     setForgotSuccess(false);
   };
 
@@ -237,17 +256,29 @@ export default function AuthScreen({ initialView = "welcome", onBack }: AuthScre
 
   const handleLogin = async () => {
     setError(null);
-    if (!email || !password) {
+    if (!email.trim() || !password) {
       setError("Bitte E-Mail und Passwort eingeben.");
       return;
     }
     setIsLoading(true);
     const { error } = await supabase.auth.signInWithPassword({
-      email,
+      email: email.trim(),
       password,
     });
     setIsLoading(false);
-    if (error) setError("E-Mail oder Passwort ist falsch.");
+    if (error) {
+      if (error.message.includes("Email not confirmed")) {
+        setPendingEmail(email.trim());
+        setOtpCode("");
+        setOtpError(
+          "Deine E-Mail-Adresse wurde noch nicht bestätigt. Gib den 6-stelligen Code aus deiner E-Mail ein oder fordere einen neuen an.",
+        );
+        setResendMessage(null);
+        setRegisterSuccess(true);
+        return;
+      }
+      setError("E-Mail oder Passwort ist falsch.");
+    }
   };
 
   const handleForgotPassword = async () => {
@@ -272,8 +303,19 @@ export default function AuthScreen({ initialView = "welcome", onBack }: AuthScre
 
   const handleRegister = async () => {
     setError(null);
-    if (!email || !password || !confirmPassword) {
+    const trimmedUsername = username.trim();
+    const trimmedEmail = email.trim();
+
+    if (!trimmedUsername || !trimmedEmail || !password || !confirmPassword) {
       setError("Bitte alle Felder ausfüllen.");
+      return;
+    }
+    if (trimmedUsername.length < 2) {
+      setError("Der Benutzername muss mindestens 2 Zeichen lang sein.");
+      return;
+    }
+    if (trimmedUsername.length > 60) {
+      setError("Der Benutzername darf höchstens 60 Zeichen lang sein.");
       return;
     }
     if (!consentAccepted) {
@@ -289,13 +331,13 @@ export default function AuthScreen({ initialView = "welcome", onBack }: AuthScre
       return;
     }
     setIsLoading(true);
-    const { error } = await supabase.auth.signUp({
-      email,
+    const { data, error } = await supabase.auth.signUp({
+      email: trimmedEmail,
       password,
       options: {
-        data: { role: "consumer" },
-        // Bestätigungslink öffnet sich im Browser auf der Website.
-        emailRedirectTo: process.env.EXPO_PUBLIC_SITE_URL,
+        data: { role: "consumer", username: trimmedUsername },
+        // Fallback-Link für Web-Bestätigung; primärer Mobile-Flow nutzt den 6-stelligen OTP-Code.
+        emailRedirectTo: `${process.env.EXPO_PUBLIC_SITE_URL}/callback`,
       },
     });
     setIsLoading(false);
@@ -309,22 +351,141 @@ export default function AuthScreen({ initialView = "welcome", onBack }: AuthScre
       } else {
         setError("Registrierung fehlgeschlagen. Bitte erneut versuchen.");
       }
-    } else {
-      setRegisterSuccess(true);
+      return;
     }
+
+    if (!data.user?.identities || data.user.identities.length === 0) {
+      setError("Diese E-Mail-Adresse ist bereits registriert.");
+      return;
+    }
+
+    setPendingEmail(trimmedEmail);
+    setOtpCode("");
+    setOtpError(null);
+    setResendMessage(null);
+    setResendCooldown(60);
+    setRegisterSuccess(true);
+  };
+
+  const handleVerifyOtp = async () => {
+    setOtpError(null);
+    setResendMessage(null);
+    const cleanCode = otpCode.replace(/\D/g, "");
+    if (cleanCode.length !== 6) {
+      setOtpError("Bitte gib den vollständigen 6-stelligen Code ein.");
+      return;
+    }
+    setOtpLoading(true);
+    const { error } = await supabase.auth.verifyOtp({
+      email: pendingEmail,
+      token: cleanCode,
+      type: "signup",
+    });
+    setOtpLoading(false);
+    if (error) {
+      setOtpError(
+        "Der Code ist ungültig oder abgelaufen. Bitte prüfe deine E-Mail oder fordere einen neuen Code an.",
+      );
+    }
+    // Bei Erfolg feuert AuthContext.onAuthStateChange("SIGNED_IN") und
+    // wechselt automatisch in den eingeloggten Zustand.
+  };
+
+  const handleResendOtp = async () => {
+    if (resendCooldown > 0 || !pendingEmail) return;
+    setOtpError(null);
+    setResendMessage(null);
+    setOtpLoading(true);
+    const { error } = await supabase.auth.resend({
+      type: "signup",
+      email: pendingEmail,
+      options: {
+        emailRedirectTo: `${process.env.EXPO_PUBLIC_SITE_URL}/callback`,
+      },
+    });
+    setOtpLoading(false);
+    if (error) {
+      setOtpError(
+        "Code konnte nicht erneut gesendet werden. Bitte warte einen Moment und versuche es erneut.",
+      );
+      return;
+    }
+    setResendCooldown(60);
+    setResendMessage("Ein neuer Code wurde gesendet. Bitte prüfe auch deinen Spam-Ordner.");
   };
 
   if (registerSuccess) {
     return (
       <View style={[s.container, { paddingTop: insets.top }]}>
-        <View style={s.centerContent}>
+        <View style={s.headerPlaceholder}>
+          <TouchableOpacity onPress={() => switchView("login")} style={s.headerSpacer} hitSlop={8}>
+            <Text style={s.backBtnText}>{t.back_btn}</Text>
+          </TouchableOpacity>
+          <View style={s.headerMenuSlot}>
+            <MenuButton />
+          </View>
+        </View>
+
+        <KeyboardAwareScrollView
+          bottomOffset={24}
+          contentContainerStyle={s.formContent}
+          keyboardShouldPersistTaps="handled"
+        >
           <Text style={s.formTitle}>{t.brand_title}</Text>
           <Text style={s.successTitle}>{t.reg_success_title}</Text>
-          <Text style={s.successText}>{t.reg_success_text}</Text>
-          <TouchableOpacity onPress={() => switchView("login")}>
-            <Text style={s.link}>{t.back_to_login}</Text>
+          <Text style={s.successText}>
+            Wir haben einen 6-stelligen Bestätigungscode an{" "}
+            <Text style={s.boldText}>{pendingEmail}</Text> gesendet. Gib den Code unten ein, um dein
+            Konto direkt in der App zu aktivieren.
+          </Text>
+
+          {otpError && <Text style={s.errorText}>{otpError}</Text>}
+          {resendMessage && <Text style={s.infoSuccessText}>{resendMessage}</Text>}
+
+          <View style={s.fieldGroup}>
+            <Text style={s.fieldLabel}>6-stelliger Bestätigungscode</Text>
+            <AnimatedTextInput
+              style={[s.input, s.otpInput, INPUT_FOCUS_TRANSITION]}
+              placeholder="000000"
+              placeholderTextColor="rgba(24, 23, 22, 0.35)"
+              value={otpCode}
+              onChangeText={(val) => setOtpCode(val.replace(/\D/g, "").slice(0, 6))}
+              keyboardType="number-pad"
+              textContentType="oneTimeCode"
+              autoComplete="one-time-code"
+              maxLength={6}
+              editable={!otpLoading}
+            />
+          </View>
+
+          <TouchableOpacity
+            style={[s.button, (otpLoading || otpCode.length !== 6) && s.buttonDisabled]}
+            onPress={handleVerifyOtp}
+            disabled={otpLoading || otpCode.length !== 6}
+          >
+            {otpLoading ? (
+              <ActivityIndicator color="#fc6c14" />
+            ) : (
+              <Text style={s.buttonText}>Code bestätigen</Text>
+            )}
           </TouchableOpacity>
-        </View>
+
+          <TouchableOpacity
+            onPress={handleResendOtp}
+            disabled={resendCooldown > 0 || otpLoading}
+            hitSlop={8}
+          >
+            <Text style={[s.link, (resendCooldown > 0 || otpLoading) && s.linkDisabled]}>
+              {resendCooldown > 0
+                ? `Neuen Code senden (${resendCooldown}s)`
+                : "Keinen Code erhalten? Erneut senden"}
+            </Text>
+          </TouchableOpacity>
+
+          <TouchableOpacity onPress={() => switchView("login")} hitSlop={8}>
+            <Text style={s.secondaryLink}>{t.back_to_login}</Text>
+          </TouchableOpacity>
+        </KeyboardAwareScrollView>
       </View>
     );
   }
@@ -517,6 +678,25 @@ export default function AuthScreen({ initialView = "welcome", onBack }: AuthScre
         </View>
 
         {error && <Text style={s.errorText}>{error}</Text>}
+
+        {isReg && (
+          <View style={s.fieldGroup}>
+            <Text style={s.fieldLabel}>Benutzername</Text>
+            <AnimatedTextInput
+              style={[s.input, INPUT_FOCUS_TRANSITION]}
+              placeholder="z. B. anna_bodensee"
+              placeholderTextColor="rgba(24, 23, 22, 0.5)"
+              value={username}
+              onChangeText={setUsername}
+              autoCapitalize="none"
+              autoComplete="username"
+              maxLength={60}
+            />
+            <Text style={s.fieldHint}>
+              Dein öffentlich sichtbarer Name in der Community (2–60 Zeichen).
+            </Text>
+          </View>
+        )}
 
         <View style={s.fieldGroup}>
           <Text style={s.fieldLabel}>E-Mail</Text>
@@ -765,6 +945,37 @@ const s = StyleSheet.create({
     color: "#fc6c14",
     fontSize: 14,
     fontFamily: "FiraSansCondensed_600SemiBold",
+  },
+  linkDisabled: {
+    opacity: 0.45,
+  },
+  secondaryLink: {
+    color: "#4a5568",
+    fontSize: 14,
+    fontFamily: "FiraSansCondensed_600SemiBold",
+    marginTop: 4,
+  },
+  boldText: {
+    fontFamily: "FiraSansCondensed_700Bold",
+    color: "#18222f",
+  },
+  otpInput: {
+    textAlign: "center",
+    fontSize: 28,
+    letterSpacing: 10,
+    fontFamily: "FiraSansCondensed_700Bold",
+    paddingVertical: 16,
+  },
+  infoSuccessText: {
+    color: "#2D6A4F",
+    fontSize: 13,
+    backgroundColor: "#f0faf5",
+    borderWidth: 1.5,
+    borderColor: "#2D6A4F",
+    padding: 10,
+    borderRadius: 8,
+    width: "100%",
+    fontFamily: "FiraSansCondensed_400Regular",
   },
   errorText: {
     color: "#c0392b",

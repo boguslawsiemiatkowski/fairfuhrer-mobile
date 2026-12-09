@@ -86,7 +86,9 @@ function AccountScreen() {
         contentContainerStyle={s.sectionContent}
         keyboardShouldPersistTaps="handled"
       >
-        {activeSection === "profil" && <ProfilSection user={user} signOut={signOut} />}
+        {activeSection === "profil" && (
+          <ProfilSection user={user} profile={profile} signOut={signOut} />
+        )}
         {activeSection === "einstellungen" && (
           <EinstellungenSection
             user={user}

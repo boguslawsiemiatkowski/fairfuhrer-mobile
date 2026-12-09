@@ -25,7 +25,7 @@ export default function EinstellungenSection({
   deleteAccount,
   refreshProfile,
 }: any) {
-  const { emailForm, passwordForm, handleDeleteAccount } = useProfileSettings(
+  const { usernameForm, emailForm, passwordForm, handleDeleteAccount } = useProfileSettings(
     user,
     profile,
     refreshProfile,
@@ -34,6 +34,42 @@ export default function EinstellungenSection({
 
   return (
     <View style={s.section}>
+      <View style={s.card}>
+        <Text style={s.sectionTitle}>Benutzername ändern</Text>
+        <Text style={s.sectionHint}>Aktueller Benutzername: {profile?.username || "—"}</Text>
+        {usernameForm.usernameError && (
+          <Text style={s.errorText}>{usernameForm.usernameError}</Text>
+        )}
+        {usernameForm.usernameSuccess && (
+          <Text style={s.successMsg}>Benutzername erfolgreich geändert.</Text>
+        )}
+        <View style={s.fieldGroup}>
+          <Text style={s.fieldLabel}>Benutzername</Text>
+          <AnimatedTextInput
+            style={[s.input, INPUT_FOCUS_TRANSITION]}
+            value={usernameForm.username}
+            onChangeText={usernameForm.setUsername}
+            autoCapitalize="none"
+            autoComplete="username"
+            maxLength={60}
+          />
+          <Text style={s.fieldHint}>
+            Dein öffentlich sichtbarer Name in der Community (2–60 Zeichen).
+          </Text>
+        </View>
+        <TouchableOpacity
+          style={[s.button, usernameForm.usernameLoading && s.buttonDisabled]}
+          onPress={usernameForm.handleUsernameChange}
+          disabled={usernameForm.usernameLoading}
+        >
+          {usernameForm.usernameLoading ? (
+            <ActivityIndicator color="#fc6c14" />
+          ) : (
+            <Text style={s.buttonText}>Speichern</Text>
+          )}
+        </TouchableOpacity>
+      </View>
+
       <View style={s.card}>
         <Text style={s.sectionTitle}>E-Mail-Adresse ändern</Text>
         <Text style={s.sectionHint}>Aktuelle Adresse: {user?.email}</Text>
@@ -172,6 +208,13 @@ const s = StyleSheet.create({
     fontFamily: "FiraSansCondensed_400Regular",
   },
   fieldGroup: { width: "100%", gap: 6 },
+  fieldHint: {
+    fontSize: 12,
+    color: "#5a6472",
+    fontFamily: "FiraSansCondensed_400Regular",
+    lineHeight: 17,
+    paddingLeft: 2,
+  },
   fieldLabel: {
     fontSize: 11,
     fontFamily: "FiraSansCondensed_700Bold",

@@ -6,10 +6,21 @@ import { Profile } from "@/context/AuthContext";
 
 export function useProfileSettings(
   user: User | null,
-  _profile: Profile | null,
-  _refreshProfile: () => Promise<void>,
+  profile: Profile | null,
+  refreshProfile: () => Promise<void>,
   deleteAccount: () => Promise<void>,
 ) {
+  const initialUsername = profile?.username ?? "";
+  const [prevProfileUsername, setPrevProfileUsername] = useState(initialUsername);
+  const [username, setUsername] = useState(initialUsername);
+  if (initialUsername !== prevProfileUsername) {
+    setPrevProfileUsername(initialUsername);
+    setUsername(initialUsername);
+  }
+  const [usernameLoading, setUsernameLoading] = useState(false);
+  const [usernameSuccess, setUsernameSuccess] = useState(false);
+  const [usernameError, setUsernameError] = useState<string | null>(null);
+
   const [newEmail, setNewEmail] = useState("");
   const [emailLoading, setEmailLoading] = useState(false);
   const [emailSuccess, setEmailSuccess] = useState(false);
@@ -20,6 +31,34 @@ export function useProfileSettings(
   const [pwLoading, setPwLoading] = useState(false);
   const [pwSuccess, setPwSuccess] = useState(false);
   const [pwError, setPwError] = useState<string | null>(null);
+
+  const handleUsernameChange = async () => {
+    setUsernameError(null);
+    setUsernameSuccess(false);
+    const trimmed = username.trim();
+    if (trimmed.length < 2) {
+      setUsernameError("Der Benutzername muss mindestens 2 Zeichen lang sein.");
+      return;
+    }
+    if (trimmed.length > 60) {
+      setUsernameError("Der Benutzername darf höchstens 60 Zeichen lang sein.");
+      return;
+    }
+    if (!user) return;
+    setUsernameLoading(true);
+    const { error } = await supabase
+      .from("profiles")
+      .update({ username: trimmed })
+      .eq("id", user.id);
+    setUsernameLoading(false);
+    if (error) {
+      setUsernameError("Benutzername konnte nicht gespeichert werden.");
+      return;
+    }
+    setUsername(trimmed);
+    setUsernameSuccess(true);
+    await refreshProfile();
+  };
 
   const handleEmailChange = async () => {
     setEmailError(null);
@@ -97,6 +136,18 @@ export function useProfileSettings(
   };
 
   return {
+    usernameForm: {
+      username,
+      setUsername: (val: string) => {
+        setUsername(val);
+        if (usernameSuccess) setUsernameSuccess(false);
+        if (usernameError) setUsernameError(null);
+      },
+      usernameLoading,
+      usernameSuccess,
+      usernameError,
+      handleUsernameChange,
+    },
     emailForm: {
       newEmail,
       setNewEmail,

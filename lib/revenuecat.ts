@@ -23,10 +23,11 @@ function resolveApiKey(): string | null {
 
   if (Platform.OS === "ios" && iosKey) return iosKey;
   if (Platform.OS === "android" && androidKey) return androidKey;
-  if (testKey) return testKey;
 
+  // Test-Store-Key ausschließlich in Dev-Builds zulassen — ein Produktions-Build
+  // darf niemals versehentlich auf den Test Store zurückfallen.
   if (__DEV__) {
-    return FALLBACK_TEST_KEY;
+    return testKey || FALLBACK_TEST_KEY;
   }
 
   Sentry.captureMessage(`Missing RevenueCat production API key for platform: ${Platform.OS}`, {
@@ -38,16 +39,10 @@ function resolveApiKey(): string | null {
 
 // ─── Entitlement ────────────────────────────────────────────────────────────
 // Stable ASCII identifier as the source of truth. Must match the entitlement
-// configured in the RevenueCat dashboard. All 3 yearly products are mapped
-// to this single entitlement on the dashboard side.
-//
-// Historically the codebase used the German label "Fairführer Pro" as the
-// entitlement key. We keep both forms in `KNOWN_ENTITLEMENT_IDS` so an
-// existing dashboard configuration with the legacy ID continues to grant
-// premium until the dashboard is migrated to the canonical ASCII ID.
+// configured in the RevenueCat dashboard (`entl02c810f4b7`). All 3 yearly
+// products are mapped to this single entitlement on the dashboard side.
 export const ENTITLEMENT_ID = "fairfuehrer_pro";
-export const LEGACY_ENTITLEMENT_ID = "Fairführer Pro";
-const KNOWN_ENTITLEMENT_IDS = [ENTITLEMENT_ID, LEGACY_ENTITLEMENT_ID];
+const KNOWN_ENTITLEMENT_IDS = [ENTITLEMENT_ID];
 
 // ─── Initialization ─────────────────────────────────────────────────────────
 

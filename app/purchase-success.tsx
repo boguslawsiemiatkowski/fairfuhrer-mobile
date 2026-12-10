@@ -1,4 +1,5 @@
-import { View, Text, TouchableOpacity, StyleSheet, ScrollView } from "react-native";
+import { View, Text, TouchableOpacity, StyleSheet, ScrollView, Platform } from "react-native";
+import { StatusBar } from "expo-status-bar";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useRouter } from "expo-router";
 import AccountBenefitsCard from "@/components/AccountBenefitsCard";
@@ -21,6 +22,7 @@ export default function PurchaseSuccessScreen() {
 
   return (
     <SafeAreaView style={s.container} edges={["top", "bottom"]}>
+      <StatusBar style={Platform.OS === "ios" ? "light" : "auto"} />
       <ScrollView contentContainerStyle={s.scroll} showsVerticalScrollIndicator={false}>
         <View style={s.header}>
           <Text style={s.emoji}>🎉</Text>

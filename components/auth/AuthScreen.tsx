@@ -119,9 +119,19 @@ interface AuthScreenProps {
    * genau dieses Abo bewirbt.
    */
   onBack?: () => void;
+  /**
+   * True wenn der Screen innerhalb eines formSheet/Modals gerendert wird:
+   * reduziert den oberen Padding (kein Notch-Inset im Sheet) und blendet
+   * den Drawer-MenuButton aus.
+   */
+  isModal?: boolean;
 }
 
-export default function AuthScreen({ initialView = "welcome", onBack }: AuthScreenProps = {}) {
+export default function AuthScreen({
+  initialView = "welcome",
+  onBack,
+  isModal = false,
+}: AuthScreenProps = {}) {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const [view, setView] = useState<AuthView>(initialView);
@@ -607,14 +617,16 @@ export default function AuthScreen({ initialView = "welcome", onBack }: AuthScre
 
   if (view === "forgot") {
     return (
-      <View style={[s.container, { paddingTop: insets.top }]}>
+      <View style={[s.container, { paddingTop: isModal ? 8 : insets.top }]}>
         <View style={s.headerPlaceholder}>
           <TouchableOpacity onPress={() => switchView("login")} style={s.headerSpacer} hitSlop={8}>
             <Text style={s.backBtnText}>{t.back_btn}</Text>
           </TouchableOpacity>
-          <View style={s.headerMenuSlot}>
-            <MenuButton />
-          </View>
+          {!isModal && (
+            <View style={s.headerMenuSlot}>
+              <MenuButton />
+            </View>
+          )}
         </View>
 
         <KeyboardAwareScrollView
@@ -672,7 +684,7 @@ export default function AuthScreen({ initialView = "welcome", onBack }: AuthScre
 
   const isReg = view === "register";
   return (
-    <View style={[s.container, { paddingTop: insets.top }]}>
+    <View style={[s.container, { paddingTop: isModal ? 8 : insets.top }]}>
       <View style={s.headerPlaceholder}>
         <TouchableOpacity
           onPress={onBack ?? (() => switchView("welcome"))}
@@ -681,9 +693,11 @@ export default function AuthScreen({ initialView = "welcome", onBack }: AuthScre
         >
           <Text style={s.backBtnText}>{t.back_btn}</Text>
         </TouchableOpacity>
-        <View style={s.headerMenuSlot}>
-          <MenuButton />
-        </View>
+        {!isModal && (
+          <View style={s.headerMenuSlot}>
+            <MenuButton />
+          </View>
+        )}
       </View>
 
       <KeyboardAwareScrollView

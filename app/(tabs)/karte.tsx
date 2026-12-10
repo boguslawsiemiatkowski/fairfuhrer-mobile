@@ -564,6 +564,7 @@ export default function KarteScreen() {
             styleURL={Mapbox.StyleURL.Street}
             localizeLabels={{ locale: "de" }}
             compassEnabled
+            scaleBarEnabled={false}
             onDidFinishLoadingMap={() => setIsMapReady(true)}
             onPress={handleBlankMapPress}
           >

@@ -484,6 +484,7 @@ export default function ListeScreen() {
           categories={allCategories}
           selectedId={selectedCategoryId}
           onSelect={(id) => {
+            if (id === selectedCategoryId) return;
             setSelectedCategoryId(id);
             requestAnimationFrame(() => {
               flatListRef.current?.scrollToOffset({ offset: 0, animated: false });

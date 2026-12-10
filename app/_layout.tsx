@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { View, Text, TouchableOpacity, StyleSheet } from "react-native";
+import { View, Text, TouchableOpacity, StyleSheet, Platform } from "react-native";
 import { Stack, useNavigationContainerRef, type ErrorBoundaryProps } from "expo-router";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { StatusBar } from "expo-status-bar";
@@ -16,6 +16,7 @@ import { FiraSansCondensed_700Bold } from "@expo-google-fonts/fira-sans-condense
 import NetInfo from "@react-native-community/netinfo";
 import { AuthProvider, useAuth } from "@/context/AuthContext";
 import { DrawerProvider, useDrawer } from "@/context/DrawerContext";
+import { ModalBackdropProvider } from "@/context/ModalBackdropContext";
 import { usePlacesStore } from "@/stores/placesStore";
 import AnimatedSplash from "@/components/AnimatedSplash";
 import AppDrawer from "@/components/AppDrawer";
@@ -82,13 +83,33 @@ const CARD_SCREEN_OPTIONS = {
   fullScreenGestureEnabled: true,
 };
 
-// Wspólne opcje dla ekranów modalnych (iOS sheet + swipe-down to dismiss).
+// Wspólne opcje dla pełnoekranowych modali (player, purchase-success).
 const MODAL_SCREEN_OPTIONS = {
   presentation: "modal" as const,
-  animation: "slide_from_bottom" as const,
+  animation: Platform.OS === "android" ? ("slide_from_bottom" as const) : ("default" as const),
   gestureEnabled: true,
   gestureDirection: "vertical" as const,
 };
+
+// Elegancki arkusz modalny:
+// - iOS: natywny UIModalPresentationPageSheet (tło cofa się i skaluje w głąb,
+//   karta wysuwa się od dołu ze 100% natywną koordynacją scrolla).
+// - Android: transparentModal + ModalSheetFrame (płynne cofanie tła w (tabs),
+//   unosząca się karta z marginesami wokół, zero konfliktów ze scrollem).
+const SHEET_SCREEN_OPTIONS =
+  Platform.OS === "ios"
+    ? {
+        presentation: "modal" as const,
+        animation: "default" as const,
+        gestureEnabled: true,
+        contentStyle: { backgroundColor: "#f8f8ff" },
+      }
+    : {
+        presentation: "transparentModal" as const,
+        animation: "none" as const,
+        gestureEnabled: false,
+        contentStyle: { backgroundColor: "transparent" },
+      };
 
 export function ErrorBoundary({ error, retry }: ErrorBoundaryProps) {
   useEffect(() => {
@@ -233,9 +254,9 @@ function RootLayoutNav() {
         <Stack.Screen name="(drawer)/datenschutz" options={CARD_SCREEN_OPTIONS} />
         <Stack.Screen name="(drawer)/agb" options={CARD_SCREEN_OPTIONS} />
         <Stack.Screen name="(drawer)/impressum" options={CARD_SCREEN_OPTIONS} />
-        <Stack.Screen name="place/[id]" options={MODAL_SCREEN_OPTIONS} />
-        <Stack.Screen name="custom-paywall" options={MODAL_SCREEN_OPTIONS} />
-        <Stack.Screen name="auth-modal" options={MODAL_SCREEN_OPTIONS} />
+        <Stack.Screen name="place/[id]" options={SHEET_SCREEN_OPTIONS} />
+        <Stack.Screen name="custom-paywall" options={SHEET_SCREEN_OPTIONS} />
+        <Stack.Screen name="auth-modal" options={SHEET_SCREEN_OPTIONS} />
         <Stack.Screen
           name="purchase-success"
           options={{
@@ -306,8 +327,10 @@ function RootLayout() {
       <KeyboardProvider>
         <AuthProvider>
           <DrawerProvider>
-            <StatusBar style="dark" animated />
-            <RootLayoutNav />
+            <ModalBackdropProvider>
+              <StatusBar style="dark" animated />
+              <RootLayoutNav />
+            </ModalBackdropProvider>
           </DrawerProvider>
         </AuthProvider>
       </KeyboardProvider>

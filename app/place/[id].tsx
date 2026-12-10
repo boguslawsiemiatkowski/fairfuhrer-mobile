@@ -8,6 +8,7 @@ import {
   useWindowDimensions,
   BackHandler,
   ActivityIndicator,
+  Platform,
 } from "react-native";
 import { KeyboardAwareScrollView } from "react-native-keyboard-controller";
 import { StatusBar } from "expo-status-bar";
@@ -27,6 +28,7 @@ import Svg, { Line, Path, Polyline } from "react-native-svg";
 
 import { AudioPlayer } from "@/components/AudioPlayer";
 import { CategoryIcon, categoryColorFor } from "@/components/CategoryIcon";
+import { ModalSheetFrame } from "@/components/ModalSheetFrame";
 import { RoutePlannerCard } from "@/components/RoutePlannerCard";
 import { DescriptionSkeleton } from "@/components/SkeletonLoader";
 import { usePlacesStore } from "@/stores/placesStore";
@@ -39,7 +41,13 @@ import { openExternalUrl } from "@/lib/openExternalUrl";
 import type { DirectusKategorie, DirectusOrte } from "@/types";
 
 const SCREEN_WIDTH = Dimensions.get("window").width;
-const GALLERY_IMAGE_SIZE = Math.floor((SCREEN_WIDTH - 40 - 10) / 2);
+// Na Androidzie ModalSheetFrame ma marginHorizontal: 14 (28px łącznie), więc szerokość
+// treści wewnątrz styles.body (paddingHorizontal: 20 → 40px) jest mniejsza o 28px.
+const SHEET_HORIZONTAL_MARGIN = Platform.OS === "android" ? 28 : 0;
+const BODY_CONTENT_WIDTH = SCREEN_WIDTH - SHEET_HORIZONTAL_MARGIN - 40;
+// 2 kolumny z zapasem 2px, aby kafelki nigdy nie zawijały się do 1 kolumny na różnych DPI.
+const GALLERY_IMAGE_SIZE = Math.floor((BODY_CONTENT_WIDTH - 12) / 2);
+const ZERT_CARD_WIDTH = Math.floor((BODY_CONTENT_WIDTH - 14) / 2);
 const IMAGE_HEIGHT = 250;
 
 const DIRECTUS_URL = process.env.EXPO_PUBLIC_DIRECTUS_URL ?? "";
@@ -235,9 +243,13 @@ interface GalleryViewerProps {
 
 function GalleryViewer({ images, initialIndex, onClose }: GalleryViewerProps) {
   const insets = useSafeAreaInsets();
-  const { width: screenWidth, height: screenHeight } = useWindowDimensions();
-  const [currentIndex, setCurrentIndex] = useState(initialIndex);
+  const { width: winWidth, height: winHeight } = useWindowDimensions();
+  const [boxSize, setBoxSize] = useState({ width: winWidth, height: winHeight });
+  const [currentIndex, setCurrentIndex] = useState(
+    Math.max(0, Math.min(initialIndex, images.length - 1)),
+  );
   const translateX = useSharedValue(0);
+  const incomingOffsetRef = useRef<number | null>(null);
 
   // Obsługa sprzętowego przycisku/gestu „Wstecz” na Androidzie:
   // zamiast zamykać cały ekran audiopinu (place/[id]), zamyka wyłącznie pełnoekranową galerię.
@@ -249,37 +261,39 @@ function GalleryViewer({ images, initialIndex, onClose }: GalleryViewerProps) {
     return () => subscription.remove();
   }, [onClose]);
 
-  const finishTransition = useCallback(
-    (nextIndex: number, incomingOffset: number) => {
-      translateX.set(incomingOffset);
-      setCurrentIndex(nextIndex);
+  // Po zmianie indeksu płynnie wjeżdżamy nowym zdjęciem bez mignięcia starego po drugiej stronie.
+  useEffect(() => {
+    const incoming = incomingOffsetRef.current;
+    if (incoming !== null) {
+      incomingOffsetRef.current = null;
+      translateX.set(incoming);
       translateX.set(withTiming(0, { duration: 180 }));
-    },
-    [translateX],
-  );
+    }
+  }, [currentIndex, translateX]);
+
+  const commitTransition = useCallback((nextIndex: number, incomingOffset: number) => {
+    incomingOffsetRef.current = incomingOffset;
+    setCurrentIndex(nextIndex);
+  }, []);
 
   const goTo = useCallback(
     (nextIndex: number) => {
+      if (nextIndex < 0 || nextIndex >= images.length || nextIndex === currentIndex) return;
       const direction = nextIndex > currentIndex ? -1 : 1;
+      const slideDist = boxSize.width;
       translateX.set(
-        withTiming(direction * screenWidth, { duration: 180 }, (finished) => {
+        withTiming(direction * slideDist, { duration: 160 }, (finished) => {
           if (finished) {
-            scheduleOnRN(finishTransition, nextIndex, -direction * screenWidth);
+            scheduleOnRN(commitTransition, nextIndex, -direction * slideDist);
           }
         }),
       );
     },
-    [currentIndex, screenWidth, translateX, finishTransition],
+    [boxSize.width, commitTransition, currentIndex, images.length, translateX],
   );
 
-  const [imageRatios, setImageRatios] = useState<Record<string, number>>({});
-  const currentUri = images[currentIndex].uri;
-  const currentRatio = imageRatios[currentUri];
-  // Dopasowujemy wysokość kontenera zdjęcia do jego rzeczywistych proporcji (ograniczoną do 76% wysokości ekranu),
-  // aby nad i pod zdjęciem pozostawała przyciemniona przestrzeń tła, w którą kliknięcie zamyka galerię.
-  const displayedImageHeight = currentRatio
-    ? Math.min(screenHeight * 0.76, screenWidth / currentRatio)
-    : screenHeight * 0.62;
+  const safeIndex = Math.max(0, Math.min(currentIndex, images.length - 1));
+  const currentUri = images[safeIndex].uri;
   const lastIndex = images.length - 1;
 
   const panGesture = usePanGesture({
@@ -288,16 +302,16 @@ function GalleryViewer({ images, initialIndex, onClose }: GalleryViewerProps) {
     onUpdate: (e) => {
       "worklet";
       // Lekki opór na pierwszym i ostatnim zdjęciu (rubber-band effect)
-      const isAtFirst = currentIndex === 0 && e.translationX > 0;
-      const isAtLast = currentIndex === lastIndex && e.translationX < 0;
+      const isAtFirst = safeIndex === 0 && e.translationX > 0;
+      const isAtLast = safeIndex === lastIndex && e.translationX < 0;
       translateX.set(isAtFirst || isAtLast ? e.translationX * 0.28 : e.translationX);
     },
     onDeactivate: (e) => {
       "worklet";
-      if ((e.translationX < -50 || e.velocityX < -500) && currentIndex < lastIndex) {
-        scheduleOnRN(goTo, currentIndex + 1);
-      } else if ((e.translationX > 50 || e.velocityX > 500) && currentIndex > 0) {
-        scheduleOnRN(goTo, currentIndex - 1);
+      if ((e.translationX < -50 || e.velocityX < -500) && safeIndex < lastIndex) {
+        scheduleOnRN(goTo, safeIndex + 1);
+      } else if ((e.translationX > 50 || e.velocityX > 500) && safeIndex > 0) {
+        scheduleOnRN(goTo, safeIndex - 1);
       } else {
         translateX.set(
           withSpring(0, {
@@ -317,7 +331,17 @@ function GalleryViewer({ images, initialIndex, onClose }: GalleryViewerProps) {
 
   return (
     <GestureDetector gesture={panGesture}>
-      <View style={galleryStyles.overlay}>
+      <View
+        style={galleryStyles.overlay}
+        onLayout={(e) => {
+          const { width, height } = e.nativeEvent.layout;
+          if (width > 0 && height > 0) {
+            setBoxSize((prev) =>
+              prev.width === width && prev.height === height ? prev : { width, height },
+            );
+          }
+        }}
+      >
         {/* Tapnięcie w przyciemnioną przestrzeń wokół zdjęcia zamyka galerię */}
         <TouchableOpacity
           style={StyleSheet.absoluteFill}
@@ -329,42 +353,33 @@ function GalleryViewer({ images, initialIndex, onClose }: GalleryViewerProps) {
           pointerEvents="box-none"
           style={[
             galleryStyles.imageWrapper,
-            { width: screenWidth, height: screenHeight },
+            { width: boxSize.width, height: boxSize.height },
             imageAnimatedStyle,
           ]}
         >
-          <View style={{ width: screenWidth, height: displayedImageHeight }}>
+          <View style={{ width: boxSize.width - 16, height: boxSize.height * 0.76 }}>
             <Image
+              key={currentUri}
               source={{ uri: currentUri }}
               style={galleryStyles.fullImage}
               contentFit="contain"
               transition={120}
               cachePolicy="memory-disk"
-              onLoad={(e) => {
-                const w = e.source?.width;
-                const h = e.source?.height;
-                if (w && h && h > 0) {
-                  const ratio = w / h;
-                  setImageRatios((prev) =>
-                    prev[currentUri] === ratio ? prev : { ...prev, [currentUri]: ratio },
-                  );
-                }
-              }}
             />
           </View>
         </Animated.View>
         <TouchableOpacity
-          style={[galleryStyles.closeBtn, { top: insets.top + 12 }]}
+          style={[galleryStyles.closeBtn, { top: 16 }]}
           onPress={onClose}
           activeOpacity={0.85}
           hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
         >
           <CloseIcon color="#18222f" size={18} />
         </TouchableOpacity>
-        {currentIndex > 0 && (
+        {safeIndex > 0 && (
           <TouchableOpacity
             style={[galleryStyles.arrowBtn, galleryStyles.arrowLeft]}
-            onPress={() => goTo(currentIndex - 1)}
+            onPress={() => goTo(safeIndex - 1)}
             activeOpacity={0.7}
           >
             <Svg width={24} height={24} viewBox="0 0 24 24" fill="none">
@@ -389,10 +404,10 @@ function GalleryViewer({ images, initialIndex, onClose }: GalleryViewerProps) {
             </Svg>
           </TouchableOpacity>
         )}
-        {currentIndex < images.length - 1 && (
+        {safeIndex < lastIndex && (
           <TouchableOpacity
             style={[galleryStyles.arrowBtn, galleryStyles.arrowRight]}
-            onPress={() => goTo(currentIndex + 1)}
+            onPress={() => goTo(safeIndex + 1)}
             activeOpacity={0.7}
           >
             <Svg width={24} height={24} viewBox="0 0 24 24" fill="none">
@@ -417,9 +432,9 @@ function GalleryViewer({ images, initialIndex, onClose }: GalleryViewerProps) {
             </Svg>
           </TouchableOpacity>
         )}
-        <View style={[galleryStyles.counter, { bottom: insets.bottom + 20 }]}>
+        <View style={[galleryStyles.counter, { bottom: Math.max(insets.bottom, 12) + 12 }]}>
           <Text style={galleryStyles.counterText}>
-            {currentIndex + 1} / {images.length}
+            {safeIndex + 1} / {images.length}
           </Text>
         </View>
       </View>
@@ -630,322 +645,312 @@ export default function PlaceScreen() {
     uri: resolveMediaUri(url, "image") ?? url,
   }));
 
-  // Wszystkie obrazy dla pełnoekranowego podglądu (zdjęcie główne + galeria)
-  const allLightboxImages = imageUrl
-    ? [{ key: `main-${place.id}`, uri: imageUrl }, ...galleryImages]
-    : galleryImages;
-
   return (
-    <View style={styles.container}>
-      <StatusBar style="dark" hidden={galleryIndex !== null} animated />
+    <ModalSheetFrame
+      onDismiss={handleClose}
+      grabberTone="light"
+      disableBackDismiss={galleryIndex !== null}
+    >
+      <View style={styles.container}>
+        <StatusBar style="light" hidden={galleryIndex !== null} animated />
 
-      {/* ── Przycisk zamknięcia w stylu Studio (prawy górny róg) ── */}
-      <TouchableOpacity
-        style={[styles.closeButton, { top: Math.max(insets.top, 12) + 8 }]}
-        onPress={handleClose}
-        activeOpacity={0.85}
-        hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
-      >
-        <CloseIcon color="#18222f" size={18} />
-      </TouchableOpacity>
-
-      {/* ── ScrollView (cała strona przewija się spójnie jak na Webie; key={place.id} resetuje scroll przy przejściu do innego pinu) ── */}
-      <KeyboardAwareScrollView
-        key={place.id}
-        bottomOffset={24}
-        style={styles.scroll}
-        contentContainerStyle={{ paddingBottom: insets.bottom + 36 }}
-        showsVerticalScrollIndicator={false}
-        bounces={false}
-        keyboardShouldPersistTaps="handled"
-      >
-        {/* 1. Zdjęcie główne (tap otwiera pełny ekran) */}
-        {imageUrl && (
-          <TouchableOpacity
-            activeOpacity={0.92}
-            onPress={() => setGalleryIndex(0)}
-            style={styles.mainImageSection}
-          >
-            <Image
-              source={{ uri: imageUrl }}
-              style={styles.mainImage}
-              contentFit="cover"
-              transition={150}
-              cachePolicy="memory-disk"
-            />
-          </TouchableOpacity>
-        )}
-
-        {/* 2. Kolorowy nagłówek w barwie kategorii (Studio Header — jak na Webie) */}
-        <View
-          style={[
-            styles.placeHeader,
-            {
-              backgroundColor: headerColor,
-              paddingTop: imageUrl ? 24 : Math.max(insets.top, 20) + 40,
-            },
-          ]}
+        {/* ── ScrollView (cała strona przewija się spójnie jak na Webie; key={place.id} resetuje scroll przy przejściu do innego pinu) ── */}
+        <KeyboardAwareScrollView
+          key={place.id}
+          bottomOffset={24}
+          style={styles.scroll}
+          contentContainerStyle={{ flexGrow: 1 }}
+          showsVerticalScrollIndicator={false}
+          bounces={false}
+          overScrollMode="never"
+          keyboardShouldPersistTaps="handled"
         >
-          {/* Odznaki kategorii z ikoną */}
-          {categories.length > 0 && (
-            <View style={styles.categoryBadges}>
-              {categories.map((cat) => (
-                <View key={cat.id} style={styles.categoryBadge}>
-                  <CategoryIcon
-                    categoryId={cat.id}
-                    color="rgba(255,255,255,0.22)"
-                    strokeColor="#fff"
-                    size={24}
-                  />
-                  <Text style={styles.categoryBadgeText}>{cat.Name}</Text>
-                </View>
-              ))}
-            </View>
-          )}
-
-          {/* Tytuł miejsca */}
-          <Text style={styles.placeName}>{place.Name}</Text>
-
-          {/* Adres i miasto */}
-          {(place.Adresse || place.Stadt) && (
-            <Text style={styles.placeAddress}>
-              {place.Adresse}
-              {place.Adresse && place.Stadt ? "\n" : ""}
-              {place.Stadt}
-              {place.Land ? `, ${place.Land}` : ""}
-            </Text>
-          )}
-
-          {/* Pigułki kontaktu: Telefon + Strona WWW */}
-          {(place.Telefon || place.Link_URL) && (
-            <View style={styles.contactRow}>
-              {place.Telefon ? (
-                <TouchableOpacity
-                  style={styles.contactPill}
-                  onPress={() =>
-                    openExternalUrl(
-                      `tel:${place.Telefon?.replace(/\s+/g, "")}`,
-                      "Auf diesem Gerät können keine Anrufe getätigt werden.",
-                    )
-                  }
-                  activeOpacity={0.8}
-                >
-                  <PhoneSvgIcon color="#ffffff" size={14} />
-                  <Text style={styles.contactPillText}>{place.Telefon}</Text>
-                </TouchableOpacity>
-              ) : null}
-
-              {place.Link_URL ? (
-                <TouchableOpacity
-                  style={styles.contactPill}
-                  onPress={() =>
-                    place.Link_URL &&
-                    openExternalUrl(place.Link_URL, "Die Website ist derzeit nicht erreichbar.")
-                  }
-                  activeOpacity={0.8}
-                >
-                  <ExternalLinkSvgIcon color="#ffffff" size={14} />
-                  <Text style={styles.contactPillText} numberOfLines={1}>
-                    {place.Link_Text || "Website besuchen"}
-                  </Text>
-                </TouchableOpacity>
-              ) : null}
-            </View>
-          )}
-
-          {/* Zintegrowany odtwarzacz Audio w nagłówku kategorii */}
-          {audioUrl && (
-            <View style={styles.audioPlayerWrap}>
-              <AudioPlayer src={audioUrl} />
-            </View>
-          )}
-        </View>
-
-        {/* 3. Treść główna na tle Studio (#f8f8ff) */}
-        <View style={styles.body}>
-          {/* Sformatowany opis lub estetyczny szkielet ładowania tekstu (jak w panelu na Webie) */}
-          {isLoadingDescription ? (
-            <View style={styles.infoSection}>
-              <DescriptionSkeleton />
-            </View>
-          ) : (
-            descriptionBlocks.length > 0 && (
-              <View style={styles.infoSection}>
-                {descriptionBlocks.map((block, idx) => {
-                  if (block.type === "heading") {
-                    return (
-                      <Text key={idx} style={styles.descHeading}>
-                        {block.text}
-                      </Text>
-                    );
-                  }
-                  if (block.type === "list-item") {
-                    return (
-                      <View key={idx} style={styles.descListRow}>
-                        <Text style={styles.descBullet}>•</Text>
-                        <Text style={styles.descListText}>{block.text}</Text>
-                      </View>
-                    );
-                  }
-                  return (
-                    <Text
-                      key={idx}
-                      style={[
-                        styles.descriptionParagraph,
-                        idx === descriptionBlocks.length - 1 && { marginBottom: 0 },
-                      ]}
-                    >
-                      {block.text}
-                    </Text>
-                  );
-                })}
-              </View>
-            )
-          )}
-
-          {/* Certyfikaty i odznaki zrównoważonego rozwoju */}
-          {place.Zertifizierungen && place.Zertifizierungen.length > 0 && (
-            <View style={styles.infoSection}>
-              <Text style={styles.sectionTitle}>Zertifizierungen & Labels</Text>
-              <View style={styles.zertGrid}>
-                {place.Zertifizierungen.map((z) => {
-                  const item = z.Zertifizierungen_id;
-                  if (!item) return null;
-                  return (
-                    <View key={item.id} style={styles.zertCard}>
-                      {item.Image ? (
-                        <Image
-                          source={{
-                            uri:
-                              resolveMediaUri(`${DIRECTUS_URL}/assets/${item.Image}`, "image") ??
-                              `${DIRECTUS_URL}/assets/${item.Image}`,
-                          }}
-                          style={styles.zertLogo}
-                          contentFit="contain"
-                          cachePolicy="memory-disk"
-                        />
-                      ) : null}
-                      <Text style={styles.zertName} numberOfLines={2}>
-                        {item.Name}
-                      </Text>
-                    </View>
-                  );
-                })}
-              </View>
-            </View>
-          )}
-
-          {/* Galeria zdjęć w ramkach Studio */}
-          {galleryImages.length > 0 && (
-            <View style={styles.infoSection}>
-              <Text style={styles.sectionTitle}>Bildergalerie</Text>
-              <View style={styles.gallery}>
-                {galleryImages.map(({ key, uri }, index) => (
-                  <TouchableOpacity
-                    key={key}
-                    onPress={() => setGalleryIndex(imageUrl ? index + 1 : index)}
-                    activeOpacity={0.85}
-                    style={styles.galleryItemWrap}
-                  >
-                    <Image
-                      source={{ uri }}
-                      style={styles.galleryImage}
-                      contentFit="cover"
-                      transition={150}
-                      cachePolicy="memory-disk"
-                    />
-                  </TouchableOpacity>
-                ))}
-              </View>
-            </View>
-          )}
-
-          {/* Sekcja „Lage & Routenplaner” — w 100% wewnątrz aplikacji (Mapbox) */}
-          {(place.location?.coordinates || place.Adresse) && (
-            <View style={styles.infoSection}>
-              <Text style={styles.sectionTitle}>Lage & Routenplaner</Text>
-              <RoutePlannerCard
-                place={place}
-                firstCategory={firstCategory}
-                headerColor={headerColor}
-                onOpenOnMap={() => {
-                  router.dismissTo("/(tabs)/karte");
-                }}
+          {/* 1. Zdjęcie główne (poza galerią) */}
+          {imageUrl && (
+            <View style={styles.mainImageSection}>
+              <Image
+                source={{ uri: imageUrl }}
+                style={styles.mainImage}
+                contentFit="cover"
+                transition={150}
+                cachePolicy="memory-disk"
               />
             </View>
           )}
 
-          {/* Sekcja „Weitere Orte” (jak na Webie) */}
-          {relatedPlaces.length > 0 && (
-            <View style={styles.infoSection}>
-              <Text style={styles.sectionTitle}>
-                {place.Stadt ? `Weitere Orte in ${place.Stadt}` : "Weitere Orte in der Nähe"}
+          {/* 2. Kolorowy nagłówek w barwie kategorii (Studio Header — jak na Webie) */}
+          <View
+            style={[
+              styles.placeHeader,
+              {
+                backgroundColor: headerColor,
+                marginTop: imageUrl ? -1 : 0,
+                paddingTop: imageUrl ? 24 : 32,
+              },
+            ]}
+          >
+            {/* Odznaki kategorii z ikoną */}
+            {categories.length > 0 && (
+              <View style={styles.categoryBadges}>
+                {categories.map((cat) => (
+                  <View key={cat.id} style={styles.categoryBadge}>
+                    <CategoryIcon
+                      categoryId={cat.id}
+                      color="rgba(255,255,255,0.22)"
+                      strokeColor="#fff"
+                      size={24}
+                    />
+                    <Text style={styles.categoryBadgeText}>{cat.Name}</Text>
+                  </View>
+                ))}
+              </View>
+            )}
+
+            {/* Tytuł miejsca */}
+            <Text style={styles.placeName}>{place.Name}</Text>
+
+            {/* Adres i miasto */}
+            {(place.Adresse || place.Stadt) && (
+              <Text style={styles.placeAddress}>
+                {place.Adresse}
+                {place.Adresse && place.Stadt ? "\n" : ""}
+                {place.Stadt}
+                {place.Land ? `, ${place.Land}` : ""}
               </Text>
-              <View style={styles.relatedList}>
-                {relatedPlaces.map(({ place: other, meters }) => {
-                  const otherCats = getCategories(other);
-                  const otherCat = otherCats[0];
-                  return (
-                    <TouchableOpacity
-                      key={other.id}
-                      style={styles.relatedCard}
-                      onPress={() => {
-                        if (other.location?.coordinates) {
-                          useRouteStore
-                            .getState()
-                            .focusMapOnCoords(other.location.coordinates, 16, other.id);
-                        } else {
-                          useRouteStore.getState().setSelectedPlaceId(other.id);
-                        }
-                        router.replace(`/place/${other.id}`);
-                      }}
-                      activeOpacity={0.85}
-                    >
-                      <CategoryIcon
-                        categoryId={otherCat?.id ?? null}
-                        color={categoryColorFor(otherCat)}
-                        strokeColor="#fff"
-                        size={36}
-                      />
-                      <View style={styles.relatedCardBody}>
-                        <Text style={styles.relatedCardName} numberOfLines={1}>
-                          {other.Name}
+            )}
+
+            {/* Pigułki kontaktu: Telefon + Strona WWW */}
+            {(place.Telefon || place.Link_URL) && (
+              <View style={styles.contactRow}>
+                {place.Telefon ? (
+                  <TouchableOpacity
+                    style={styles.contactPill}
+                    onPress={() =>
+                      openExternalUrl(
+                        `tel:${place.Telefon?.replace(/\s+/g, "")}`,
+                        "Auf diesem Gerät können keine Anrufe getätigt werden.",
+                      )
+                    }
+                    activeOpacity={0.8}
+                  >
+                    <PhoneSvgIcon color="#ffffff" size={14} />
+                    <Text style={styles.contactPillText}>{place.Telefon}</Text>
+                  </TouchableOpacity>
+                ) : null}
+
+                {place.Link_URL ? (
+                  <TouchableOpacity
+                    style={styles.contactPill}
+                    onPress={() =>
+                      place.Link_URL &&
+                      openExternalUrl(place.Link_URL, "Die Website ist derzeit nicht erreichbar.")
+                    }
+                    activeOpacity={0.8}
+                  >
+                    <ExternalLinkSvgIcon color="#ffffff" size={14} />
+                    <Text style={styles.contactPillText} numberOfLines={1}>
+                      {place.Link_Text || "Website besuchen"}
+                    </Text>
+                  </TouchableOpacity>
+                ) : null}
+              </View>
+            )}
+
+            {/* Zintegrowany odtwarzacz Audio w nagłówku kategorii */}
+            {audioUrl && (
+              <View style={styles.audioPlayerWrap}>
+                <AudioPlayer src={audioUrl} />
+              </View>
+            )}
+          </View>
+
+          {/* 3. Treść główna na tle Studio (#f8f8ff) */}
+          <View style={[styles.body, { paddingBottom: insets.bottom + 36 }]}>
+            {/* Sformatowany opis lub estetyczny szkielet ładowania tekstu (jak w panelu na Webie) */}
+            {isLoadingDescription ? (
+              <View style={styles.infoSection}>
+                <DescriptionSkeleton />
+              </View>
+            ) : (
+              descriptionBlocks.length > 0 && (
+                <View style={styles.infoSection}>
+                  {descriptionBlocks.map((block, idx) => {
+                    if (block.type === "heading") {
+                      return (
+                        <Text key={idx} style={styles.descHeading}>
+                          {block.text}
                         </Text>
-                        <Text style={styles.relatedCardMeta} numberOfLines={1}>
-                          {[otherCat?.Name, other.Stadt, formatDistance(meters)]
-                            .filter(Boolean)
-                            .join(" · ")}
+                      );
+                    }
+                    if (block.type === "list-item") {
+                      return (
+                        <View key={idx} style={styles.descListRow}>
+                          <Text style={styles.descBullet}>•</Text>
+                          <Text style={styles.descListText}>{block.text}</Text>
+                        </View>
+                      );
+                    }
+                    return (
+                      <Text
+                        key={idx}
+                        style={[
+                          styles.descriptionParagraph,
+                          idx === descriptionBlocks.length - 1 && { marginBottom: 0 },
+                        ]}
+                      >
+                        {block.text}
+                      </Text>
+                    );
+                  })}
+                </View>
+              )
+            )}
+
+            {/* Certyfikaty i odznaki zrównoważonego rozwoju */}
+            {place.Zertifizierungen && place.Zertifizierungen.length > 0 && (
+              <View style={styles.infoSection}>
+                <Text style={styles.sectionTitle}>Zertifizierungen & Labels</Text>
+                <View style={styles.zertGrid}>
+                  {place.Zertifizierungen.map((z) => {
+                    const item = z.Zertifizierungen_id;
+                    if (!item) return null;
+                    return (
+                      <View key={item.id} style={styles.zertCard}>
+                        {item.Image ? (
+                          <Image
+                            source={{
+                              uri:
+                                resolveMediaUri(`${DIRECTUS_URL}/assets/${item.Image}`, "image") ??
+                                `${DIRECTUS_URL}/assets/${item.Image}`,
+                            }}
+                            style={styles.zertLogo}
+                            contentFit="contain"
+                            cachePolicy="memory-disk"
+                          />
+                        ) : null}
+                        <Text style={styles.zertName} numberOfLines={2}>
+                          {item.Name}
                         </Text>
                       </View>
-                      <ArrowRightSvgIcon color="#fc6c14" size={18} />
-                    </TouchableOpacity>
-                  );
-                })}
+                    );
+                  })}
+                </View>
               </View>
-            </View>
-          )}
-        </View>
-      </KeyboardAwareScrollView>
+            )}
 
-      {/* ── Pełnoekranowa przeglądarka zdjęć ── */}
-      {galleryIndex !== null && allLightboxImages.length > 0 && (
-        <GalleryViewer
-          images={allLightboxImages}
-          initialIndex={galleryIndex}
-          onClose={() => setGalleryIndex(null)}
-        />
-      )}
-    </View>
+            {/* Galeria zdjęć w ramkach Studio */}
+            {galleryImages.length > 0 && (
+              <View style={styles.infoSection}>
+                <Text style={styles.sectionTitle}>Bildergalerie</Text>
+                <View style={styles.gallery}>
+                  {galleryImages.map(({ key, uri }, index) => (
+                    <TouchableOpacity
+                      key={key}
+                      onPress={() => setGalleryIndex(index)}
+                      activeOpacity={0.85}
+                      style={styles.galleryItemWrap}
+                    >
+                      <Image
+                        source={{ uri }}
+                        style={styles.galleryImage}
+                        contentFit="cover"
+                        transition={150}
+                        cachePolicy="memory-disk"
+                      />
+                    </TouchableOpacity>
+                  ))}
+                </View>
+              </View>
+            )}
+
+            {/* Sekcja „Lage & Routenplaner” — w 100% wewnątrz aplikacji (Mapbox) */}
+            {(place.location?.coordinates || place.Adresse) && (
+              <View style={styles.infoSection}>
+                <Text style={styles.sectionTitle}>Lage & Routenplaner</Text>
+                <RoutePlannerCard
+                  place={place}
+                  firstCategory={firstCategory}
+                  headerColor={headerColor}
+                  onOpenOnMap={() => {
+                    router.dismissTo("/(tabs)/karte");
+                  }}
+                />
+              </View>
+            )}
+
+            {/* Sekcja „Weitere Orte” (jak na Webie) */}
+            {relatedPlaces.length > 0 && (
+              <View style={styles.infoSection}>
+                <Text style={styles.sectionTitle}>
+                  {place.Stadt ? `Weitere Orte in ${place.Stadt}` : "Weitere Orte in der Nähe"}
+                </Text>
+                <View style={styles.relatedList}>
+                  {relatedPlaces.map(({ place: other, meters }) => {
+                    const otherCats = getCategories(other);
+                    const otherCat = otherCats[0];
+                    return (
+                      <TouchableOpacity
+                        key={other.id}
+                        style={styles.relatedCard}
+                        onPress={() => {
+                          if (other.location?.coordinates) {
+                            useRouteStore
+                              .getState()
+                              .focusMapOnCoords(other.location.coordinates, 16, other.id);
+                          } else {
+                            useRouteStore.getState().setSelectedPlaceId(other.id);
+                          }
+                          router.replace(`/place/${other.id}`);
+                        }}
+                        activeOpacity={0.85}
+                      >
+                        <CategoryIcon
+                          categoryId={otherCat?.id ?? null}
+                          color={categoryColorFor(otherCat)}
+                          strokeColor="#fff"
+                          size={36}
+                        />
+                        <View style={styles.relatedCardBody}>
+                          <Text style={styles.relatedCardName} numberOfLines={1}>
+                            {other.Name}
+                          </Text>
+                          <Text style={styles.relatedCardMeta} numberOfLines={1}>
+                            {[otherCat?.Name, other.Stadt, formatDistance(meters)]
+                              .filter(Boolean)
+                              .join(" · ")}
+                          </Text>
+                        </View>
+                        <ArrowRightSvgIcon color="#fc6c14" size={18} />
+                      </TouchableOpacity>
+                    );
+                  })}
+                </View>
+              </View>
+            )}
+          </View>
+        </KeyboardAwareScrollView>
+
+        {/* ── Pełnoekranowa przeglądarka zdjęć ── */}
+        {galleryIndex !== null && galleryImages.length > 0 && (
+          <GalleryViewer
+            images={galleryImages}
+            initialIndex={galleryIndex}
+            onClose={() => setGalleryIndex(null)}
+          />
+        )}
+      </View>
+    </ModalSheetFrame>
   );
 }
 
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: "#f8f8ff",
+    backgroundColor: "#18222f",
   },
   scroll: {
     flex: 1,
+    backgroundColor: "transparent",
   },
   notFound: {
     flex: 1,
@@ -973,30 +978,11 @@ const styles = StyleSheet.create({
     textTransform: "uppercase",
   },
 
-  // Przycisk zamknięcia w stylu Studio (jak w PlaceInfoPanel na Webie)
-  closeButton: {
-    position: "absolute",
-    right: 16,
-    width: 38,
-    height: 38,
-    backgroundColor: "#ffffff",
-    borderWidth: 2,
-    borderColor: "#18222f",
-    alignItems: "center",
-    justifyContent: "center",
-    shadowColor: "#18222f",
-    shadowOffset: { width: 2, height: 2 },
-    shadowOpacity: 1,
-    shadowRadius: 0,
-    elevation: 8,
-    zIndex: 20,
-  },
-
   // Zdjęcie główne
   mainImageSection: {
     width: "100%",
     height: IMAGE_HEIGHT,
-    backgroundColor: "#e2e8f0",
+    backgroundColor: "#18222f",
     borderBottomWidth: 2,
     borderBottomColor: "#18222f",
   },
@@ -1081,13 +1067,13 @@ const styles = StyleSheet.create({
   audioPlayerWrap: {
     width: "100%",
     marginTop: 8,
-    paddingTop: 14,
-    borderTopWidth: 1,
-    borderTopColor: "rgba(255, 255, 255, 0.24)",
+    paddingTop: 6,
   },
 
   // Główny obszar treści Studio
   body: {
+    flexGrow: 1,
+    backgroundColor: "#f8f8ff",
     paddingHorizontal: 20,
     paddingTop: 24,
     gap: 28,
@@ -1147,10 +1133,11 @@ const styles = StyleSheet.create({
   zertGrid: {
     flexDirection: "row",
     flexWrap: "wrap",
+    justifyContent: "center",
     gap: 12,
   },
   zertCard: {
-    width: Math.floor((SCREEN_WIDTH - 40 - 12) / 2),
+    width: ZERT_CARD_WIDTH,
     backgroundColor: "#ffffff",
     borderWidth: 1.5,
     borderColor: "#18222f",
@@ -1181,6 +1168,7 @@ const styles = StyleSheet.create({
   gallery: {
     flexDirection: "row",
     flexWrap: "wrap",
+    justifyContent: "center",
     gap: 10,
   },
   galleryItemWrap: {

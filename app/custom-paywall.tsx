@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   View,
   Text,
@@ -10,6 +10,7 @@ import {
   Platform,
 } from "react-native";
 import { Image } from "expo-image";
+import { StatusBar } from "expo-status-bar";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { LinearGradient } from "expo-linear-gradient";
 import { useRouter } from "expo-router";
@@ -19,6 +20,7 @@ import { hasPro, isAlreadyOwnedError, restoreAndCheckPro } from "@/lib/revenueca
 import { useAuth } from "@/context/AuthContext";
 import { getPaywallContent, type PaywallContent } from "@/lib/directus";
 import AccountBenefitsCard from "@/components/AccountBenefitsCard";
+import { ModalSheetFrame } from "@/components/ModalSheetFrame";
 
 // Fallback-Texte, falls Directus nichts liefert
 const DEFAULTS = {
@@ -232,182 +234,187 @@ export default function PaywallScreen() {
     }
   };
 
+  const sheetCloseRef = useRef<(() => void) | null>(null);
   const selectedPrice = selected?.product.priceString ?? "";
 
   return (
-    <View
-      style={[
-        s.container,
-        {
-          paddingLeft: insets.left,
-          paddingRight: insets.right,
-        },
-      ]}
-    >
-      <ScrollView
-        contentContainerStyle={[s.scroll, { paddingBottom: insets.bottom + 24 }]}
-        showsVerticalScrollIndicator={false}
-        bounces={false}
+    <ModalSheetFrame onDismiss={handleClose} grabberTone="light" closeRef={sheetCloseRef}>
+      <View
+        style={[
+          s.container,
+          {
+            paddingLeft: insets.left,
+            paddingRight: insets.right,
+          },
+        ]}
       >
-        {/* ── Hero (edge-to-edge na górze, bez marnowania przestrzeni nad zdjęciem) ── */}
-        <View style={[s.hero, { paddingTop: Math.max(insets.top, 16) + 48 }]}>
-          <Image source={HERO_IMAGE} style={StyleSheet.absoluteFill} contentFit="cover" />
-          <LinearGradient
-            colors={["rgba(24,23,22,0.2)", "rgba(24,23,22,0.85)"]}
-            style={StyleSheet.absoluteFill}
-          />
+        <StatusBar style="light" />
+        <ScrollView
+          contentContainerStyle={[s.scroll, { paddingBottom: insets.bottom + 24 }]}
+          showsVerticalScrollIndicator={false}
+          bounces={false}
+          overScrollMode="never"
+        >
+          {/* ── Hero (edge-to-edge na górze arkusza) ── */}
+          <View style={[s.hero, { paddingTop: 56 }]}>
+            <Image source={HERO_IMAGE} style={StyleSheet.absoluteFill} contentFit="cover" />
+            <LinearGradient
+              colors={["rgba(24,23,22,0.2)", "rgba(24,23,22,0.85)"]}
+              style={StyleSheet.absoluteFill}
+            />
 
-          <TouchableOpacity
-            style={[s.closeBtn, { top: Math.max(insets.top, 12) + 8 }]}
-            onPress={handleClose}
-            hitSlop={12}
-          >
-            <Text style={s.closeBtnText}>✕</Text>
-          </TouchableOpacity>
+            <TouchableOpacity
+              style={s.closeBtn}
+              onPress={() => (sheetCloseRef.current ? sheetCloseRef.current() : handleClose())}
+              hitSlop={12}
+            >
+              <Text style={s.closeBtnText}>✕</Text>
+            </TouchableOpacity>
 
-          <View style={s.heroContent}>
-            <Text style={s.heroEyebrow}>{t.hero_eyebrow}</Text>
-            <Text style={s.heroHeadline}>{t.hero_headline}</Text>
-            <Text style={s.heroSubtitle}>{t.hero_subtitle}</Text>
-          </View>
-        </View>
-
-        {/* ── Features ── */}
-        <View style={s.featuresSection}>
-          {t.features.map((f) => (
-            <View key={f} style={s.featureRow}>
-              <Text style={s.featureCheck}>✓</Text>
-              <Text style={s.featureText}>{f}</Text>
+            <View style={s.heroContent}>
+              <Text style={s.heroEyebrow}>{t.hero_eyebrow}</Text>
+              <Text style={s.heroHeadline}>{t.hero_headline}</Text>
+              <Text style={s.heroSubtitle}>{t.hero_subtitle}</Text>
             </View>
-          ))}
-        </View>
+          </View>
 
-        {/* ── Konto-Vorteile: prominente Karte statt kleiner Grau-Kursiv-Note ── */}
-        <View style={s.benefitsSection}>
-          <AccountBenefitsCard
-            onCtaPress={() => {
-              router.dismissTo({ pathname: "/(tabs)/profil", params: { register: "1" } });
-            }}
-          />
-        </View>
+          {/* ── Features ── */}
+          <View style={s.featuresSection}>
+            {t.features.map((f) => (
+              <View key={f} style={s.featureRow}>
+                <Text style={s.featureCheck}>✓</Text>
+                <Text style={s.featureText}>{f}</Text>
+              </View>
+            ))}
+          </View>
 
-        {/* ── Packages (Reich layout) ── */}
-        {loading ? (
-          <ActivityIndicator color="#fc6c14" style={{ marginVertical: 24 }} />
-        ) : (
-          <View style={s.packagesSection}>
-            {packages.map((pkg) => {
-              const isSelected = selected?.identifier === pkg.identifier;
-              const price = pkg.product.priceString;
-              const meta = PACKAGE_META[pkg.identifier];
-              const cmsKeys = PACKAGE_CMS_KEYS[pkg.identifier];
-              const label =
-                (cmsKeys && (content?.[cmsKeys.label] as string)) ||
-                meta?.label ||
-                pkg.product.title;
-              const sub =
-                (cmsKeys && (content?.[cmsKeys.sub] as string)) || meta?.sub || "Jährlich";
-              const perMonth = formatPerMonth(pkg);
-              const isPopular = meta?.popular ?? false;
+          {/* ── Konto-Vorteile: prominente Karte statt kleiner Grau-Kursiv-Note ── */}
+          <View style={s.benefitsSection}>
+            <AccountBenefitsCard
+              onCtaPress={() => {
+                router.dismissTo({ pathname: "/(tabs)/profil", params: { register: "1" } });
+              }}
+            />
+          </View>
 
-              return (
-                <TouchableOpacity
-                  key={pkg.identifier}
-                  onPress={() => setSelected(pkg)}
-                  activeOpacity={0.85}
-                >
-                  <Animated.View
-                    style={[
-                      s.packageCard,
-                      isSelected && s.packageCardSelected,
-                      {
-                        transitionProperty: "backgroundColor",
-                        transitionDuration: 180,
-                        transitionTimingFunction: "ease-out",
-                      },
-                    ]}
+          {/* ── Packages (Reich layout) ── */}
+          {loading ? (
+            <ActivityIndicator color="#fc6c14" style={{ marginVertical: 24 }} />
+          ) : (
+            <View style={s.packagesSection}>
+              {packages.map((pkg) => {
+                const isSelected = selected?.identifier === pkg.identifier;
+                const price = pkg.product.priceString;
+                const meta = PACKAGE_META[pkg.identifier];
+                const cmsKeys = PACKAGE_CMS_KEYS[pkg.identifier];
+                const label =
+                  (cmsKeys && (content?.[cmsKeys.label] as string)) ||
+                  meta?.label ||
+                  pkg.product.title;
+                const sub =
+                  (cmsKeys && (content?.[cmsKeys.sub] as string)) || meta?.sub || "Jährlich";
+                const perMonth = formatPerMonth(pkg);
+                const isPopular = meta?.popular ?? false;
+
+                return (
+                  <TouchableOpacity
+                    key={pkg.identifier}
+                    onPress={() => setSelected(pkg)}
+                    activeOpacity={0.85}
                   >
                     <Animated.View
                       style={[
-                        s.radioOuter,
-                        isSelected && s.radioOuterActive,
+                        s.packageCard,
+                        isSelected && s.packageCardSelected,
                         {
-                          transitionProperty: ["backgroundColor", "borderColor"],
+                          transitionProperty: "backgroundColor",
                           transitionDuration: 180,
                           transitionTimingFunction: "ease-out",
                         },
                       ]}
                     >
-                      {isSelected && <View style={s.radioInner} />}
-                    </Animated.View>
+                      <Animated.View
+                        style={[
+                          s.radioOuter,
+                          isSelected && s.radioOuterActive,
+                          {
+                            transitionProperty: ["backgroundColor", "borderColor"],
+                            transitionDuration: 180,
+                            transitionTimingFunction: "ease-out",
+                          },
+                        ]}
+                      >
+                        {isSelected && <View style={s.radioInner} />}
+                      </Animated.View>
 
-                    <View style={s.packageInfo}>
-                      <Text style={s.packageTitle}>{label}</Text>
-                      <Text style={s.packageDescription}>{sub}</Text>
-                    </View>
-
-                    <View style={s.packagePrice}>
-                      <Text style={s.packagePriceValue}>{price}</Text>
-                      {!!perMonth && <Text style={s.packagePerMonth}>{perMonth}</Text>}
-                    </View>
-
-                    {isPopular && (
-                      <View style={s.popularBadge}>
-                        <Text style={s.popularBadgeText}>{t.popular_badge}</Text>
+                      <View style={s.packageInfo}>
+                        <Text style={s.packageTitle}>{label}</Text>
+                        <Text style={s.packageDescription}>{sub}</Text>
                       </View>
-                    )}
-                  </Animated.View>
-                </TouchableOpacity>
-              );
-            })}
-          </View>
-        )}
 
-        {/* ── CTA ── */}
-        <View style={s.ctaSection}>
-          <TouchableOpacity
-            style={[s.ctaBtn, (!selected || purchasing) && s.ctaBtnDisabled]}
-            onPress={handlePurchase}
-            disabled={!selected || purchasing}
-          >
-            {purchasing ? (
-              <ActivityIndicator color="#fc6c14" />
-            ) : (
-              <Text style={s.ctaBtnText}>
-                {t.cta_prefix} · {selectedPrice}/Jahr
-              </Text>
-            )}
-          </TouchableOpacity>
+                      <View style={s.packagePrice}>
+                        <Text style={s.packagePriceValue}>{price}</Text>
+                        {!!perMonth && <Text style={s.packagePerMonth}>{perMonth}</Text>}
+                      </View>
 
-          <TouchableOpacity onPress={handleRestore} style={s.restoreBtn}>
-            <Text style={s.restoreBtnText}>{t.restore_text}</Text>
-          </TouchableOpacity>
+                      {isPopular && (
+                        <View style={s.popularBadge}>
+                          <Text style={s.popularBadgeText}>{t.popular_badge}</Text>
+                        </View>
+                      )}
+                    </Animated.View>
+                  </TouchableOpacity>
+                );
+              })}
+            </View>
+          )}
 
-          {/* ── Legal (Voll) ── */}
-          <View style={s.legalBlock}>
-            <Text style={s.legalText}>
-              <Text style={s.legalStrong}>Jahres-Abo · {selectedPrice}/Jahr.</Text> Zahlung wird
-              nach Bestätigung des Kaufs deinem {STORE_ACCOUNT} belastet. Das Abo verlängert sich
-              automatisch um 12 Monate zum dann gültigen Preis, sofern es nicht mindestens 24
-              Stunden vor Ablauf der laufenden Periode gekündigt wird.
-            </Text>
-            <Text style={s.legalText}>
-              Du kannst dein Abo jederzeit in den Einstellungen deines {STORE_NAME}-Kontos verwalten
-              und kündigen — eine Erstattung des laufenden Zeitraums ist nicht möglich.
-            </Text>
-            <View style={s.legalLinks}>
-              <Text style={s.legalLink} onPress={() => router.navigate("/(drawer)/agb")}>
-                {t.legal_link_terms}
+          {/* ── CTA ── */}
+          <View style={s.ctaSection}>
+            <TouchableOpacity
+              style={[s.ctaBtn, (!selected || purchasing) && s.ctaBtnDisabled]}
+              onPress={handlePurchase}
+              disabled={!selected || purchasing}
+            >
+              {purchasing ? (
+                <ActivityIndicator color="#fc6c14" />
+              ) : (
+                <Text style={s.ctaBtnText}>
+                  {t.cta_prefix} · {selectedPrice}/Jahr
+                </Text>
+              )}
+            </TouchableOpacity>
+
+            <TouchableOpacity onPress={handleRestore} style={s.restoreBtn}>
+              <Text style={s.restoreBtnText}>{t.restore_text}</Text>
+            </TouchableOpacity>
+
+            {/* ── Legal (Voll) ── */}
+            <View style={s.legalBlock}>
+              <Text style={s.legalText}>
+                <Text style={s.legalStrong}>Jahres-Abo · {selectedPrice}/Jahr.</Text> Zahlung wird
+                nach Bestätigung des Kaufs deinem {STORE_ACCOUNT} belastet. Das Abo verlängert sich
+                automatisch um 12 Monate zum dann gültigen Preis, sofern es nicht mindestens 24
+                Stunden vor Ablauf der laufenden Periode gekündigt wird.
               </Text>
-              <Text style={s.legalSep}> · </Text>
-              <Text style={s.legalLink} onPress={() => router.navigate("/(drawer)/datenschutz")}>
-                {t.legal_link_privacy}
+              <Text style={s.legalText}>
+                Du kannst dein Abo jederzeit in den Einstellungen deines {STORE_NAME}-Kontos
+                verwalten und kündigen — eine Erstattung des laufenden Zeitraums ist nicht möglich.
               </Text>
+              <View style={s.legalLinks}>
+                <Text style={s.legalLink} onPress={() => router.navigate("/(drawer)/agb")}>
+                  {t.legal_link_terms}
+                </Text>
+                <Text style={s.legalSep}> · </Text>
+                <Text style={s.legalLink} onPress={() => router.navigate("/(drawer)/datenschutz")}>
+                  {t.legal_link_privacy}
+                </Text>
+              </View>
             </View>
           </View>
-        </View>
-      </ScrollView>
-    </View>
+        </ScrollView>
+      </View>
+    </ModalSheetFrame>
   );
 }
 

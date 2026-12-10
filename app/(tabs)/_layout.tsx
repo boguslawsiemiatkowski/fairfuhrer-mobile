@@ -1,6 +1,9 @@
+import { Platform, StyleSheet, View } from "react-native";
 import { Tabs } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import Animated, { Extrapolation, interpolate, useAnimatedStyle } from "react-native-reanimated";
 import Svg, { Path, Circle, Polygon } from "react-native-svg";
+import { useModalBackdrop } from "@/context/ModalBackdropContext";
 import {
   usePlaylistStore,
   selectCurrentPlace,
@@ -75,8 +78,22 @@ export default function TabsLayout() {
   const isPlaylistActive = usePlaylistStore(selectIsPlaylistActive);
   const currentPlace = usePlaylistStore(selectCurrentPlace);
   const showMiniPlayerSpace = isPlaylistActive && currentPlace !== null;
+  const { backdropProgress } = useModalBackdrop();
 
-  return (
+  // Na Androidzie płynnie cofamy i skalujemy tło (tabs) przy otwieraniu arkusza modalnego
+  // (odpowiednik natywnego efektu iOS pageSheet).
+  const androidBackdropStyle = useAnimatedStyle(() => {
+    const p = backdropProgress.get();
+    const scale = interpolate(p, [0, 1], [1, 0.93], Extrapolation.CLAMP);
+    const translateY = interpolate(p, [0, 1], [0, 8], Extrapolation.CLAMP);
+    const borderRadius = interpolate(p, [0, 1], [0, 12], Extrapolation.CLAMP);
+    return {
+      transform: [{ scale }, { translateY }],
+      borderRadius,
+    };
+  });
+
+  const tabsNode = (
     <Tabs
       backBehavior="history"
       screenOptions={{
@@ -139,4 +156,28 @@ export default function TabsLayout() {
       />
     </Tabs>
   );
+
+  if (Platform.OS !== "android") {
+    return tabsNode;
+  }
+
+  return (
+    <View style={tabsStyles.androidStage}>
+      <Animated.View style={[tabsStyles.androidSurface, androidBackdropStyle]}>
+        {tabsNode}
+      </Animated.View>
+    </View>
+  );
 }
+
+const tabsStyles = StyleSheet.create({
+  androidStage: {
+    flex: 1,
+    backgroundColor: "#18222f",
+  },
+  androidSurface: {
+    flex: 1,
+    overflow: "hidden",
+    backgroundColor: "#f8f8ff",
+  },
+});

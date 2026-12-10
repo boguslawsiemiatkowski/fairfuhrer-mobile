@@ -64,9 +64,11 @@ export function KategorieBar({
   const finishClose = useCallback(
     (id: number | null) => {
       setModalVisible(false);
-      onSelect(id);
+      if (id !== selectedId) {
+        onSelect(id);
+      }
     },
-    [onSelect],
+    [onSelect, selectedId],
   );
 
   const closeMenu = useCallback(

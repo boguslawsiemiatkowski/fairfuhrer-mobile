@@ -28,6 +28,24 @@ export interface Suggestion {
   isLocalPlace: boolean;
   /** Nazwa miasta z katalogu (jeśli wybrano miasto posiadające piny w bazie). */
   cityName?: string;
+  /** Typ obiektu geograficznego z Mapbox Geocoding (country | region | district | place | locality). */
+  featureType?: string;
+}
+
+function getBadgeStyleAndLabel(item: Suggestion): { label: string; color: string } {
+  if (item.cityName) {
+    return { label: "Ort", color: "#fc6c14" };
+  }
+  switch (item.featureType) {
+    case "country":
+      return { label: "Land", color: "#166534" };
+    case "region":
+      return { label: "Region", color: "#c2410c" };
+    case "district":
+      return { label: "Kreis", color: "#6d28d9" };
+    default:
+      return { label: "Ort", color: "#1d4ed8" };
+  }
 }
 
 export interface SearchSectionHandle {
@@ -187,7 +205,7 @@ export const SearchSection = forwardRef<SearchSectionHandle, SearchSectionProps>
         try {
           const url = `https://api.mapbox.com/search/geocode/v6/forward?q=${encodeURIComponent(
             text,
-          )}&country=de,at,ch&language=de&limit=6&types=place,locality,district,region&autocomplete=true&access_token=${MAPBOX_TOKEN}`;
+          )}&language=de&limit=6&types=country,region,district,place,locality&autocomplete=true&access_token=${MAPBOX_TOKEN}`;
           const res = await fetch(url);
           const json = await res.json();
           geoPlaces = (json.features ?? [])
@@ -201,6 +219,7 @@ export const SearchSection = forwardRef<SearchSectionHandle, SearchSectionProps>
                 lat: geom.coordinates[1],
                 lon: geom.coordinates[0],
                 isLocalPlace: false,
+                featureType: (props.feature_type as string | undefined) ?? "place",
               };
             })
             .filter((g: Suggestion) => g.name && !seenCityNames.has(normalizeSearch(g.name)));
@@ -286,31 +305,31 @@ export const SearchSection = forwardRef<SearchSectionHandle, SearchSectionProps>
               bounces={false}
               showsVerticalScrollIndicator
             >
-              {geoSuggestions.map((s, idx) => (
-                <TouchableOpacity
-                  key={`geo-${s.name}-${s.lat}-${s.lon}-${idx}`}
-                  style={styles.suggestionItem}
-                  onPress={() => handleSelect(s)}
-                  activeOpacity={0.7}
-                >
-                  <View style={styles.suggestionRow}>
-                    <View
-                      style={[
-                        styles.suggestionBadge,
-                        s.cityName ? styles.suggestionBadgePin : styles.suggestionBadgeGeo,
-                      ]}
-                    >
-                      <Text style={styles.suggestionBadgeText}>Ort</Text>
+              {geoSuggestions.map((s, idx) => {
+                const badge = getBadgeStyleAndLabel(s);
+                return (
+                  <TouchableOpacity
+                    key={`geo-${s.name}-${s.lat}-${s.lon}-${idx}`}
+                    style={styles.suggestionItem}
+                    onPress={() => handleSelect(s)}
+                    activeOpacity={0.7}
+                  >
+                    <View style={styles.suggestionRow}>
+                      <View style={[styles.suggestionBadge, { backgroundColor: badge.color }]}>
+                        <Text style={styles.suggestionBadgeText}>{badge.label}</Text>
+                      </View>
+                      <Text style={styles.suggestionText} numberOfLines={1}>
+                        {s.name}
+                      </Text>
                     </View>
-                    <Text style={styles.suggestionText} numberOfLines={1}>
-                      {s.name}
-                    </Text>
-                  </View>
-                  <Text style={styles.suggestionSubtext} numberOfLines={1}>
-                    {s.place_formatted}
-                  </Text>
-                </TouchableOpacity>
-              ))}
+                    {s.place_formatted ? (
+                      <Text style={styles.suggestionSubtext} numberOfLines={1}>
+                        {s.place_formatted}
+                      </Text>
+                    ) : null}
+                  </TouchableOpacity>
+                );
+              })}
             </ScrollView>
           </View>
         )}
@@ -365,22 +384,17 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   suggestionBadge: {
-    paddingHorizontal: 6,
+    paddingHorizontal: 7,
     paddingVertical: 2,
-    borderRadius: 4,
-    minWidth: 32,
+    borderRadius: 3,
+    minWidth: 36,
     alignItems: "center",
-  },
-  suggestionBadgePin: {
-    backgroundColor: "#fc6c14",
-  },
-  suggestionBadgeGeo: {
-    backgroundColor: "#888",
   },
   suggestionBadgeText: {
     fontSize: 10,
     color: "#fff",
     fontFamily: "FiraSansCondensed_700Bold",
+    textTransform: "uppercase",
     letterSpacing: 0.5,
   },
   suggestionText: {
